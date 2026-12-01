@@ -175,9 +175,10 @@
     ctx.restore();
   }
 
-  function drawChronograph() {
+  function drawChronograph(nowMs) {
     const centerX = 480;
     const centerY = 336;
+    const beat = getBeatState(nowMs);
     ctx.save();
 
     ctx.lineCap = 'round';
@@ -226,14 +227,17 @@
     ctx.restore();
 
     chronographNodes.forEach((node, index) => {
-      const active = node.markedAngle !== null;
+      const active = node.synchronized;
+      const missed = !active && node.feedbackUntil > nowMs;
+      const nodeColor = missed ? '#ef6659' : node.accent;
       const angle = active ? node.markedAngle : elapsed * node.speed + node.offset;
-      const glow = ctx.createRadialGradient(node.x, node.y, 3, node.x, node.y, active ? 45 : 35);
-      glow.addColorStop(0, active ? `${node.accent}88` : `${node.accent}48`);
-      glow.addColorStop(1, `${node.accent}00`);
+      const glow = ctx.createRadialGradient(node.x, node.y, 3, node.x, node.y, 35 + beat.pulse * 12);
+      const glowAlpha = Math.round((active ? 115 : 28) + beat.pulse * 110).toString(16).padStart(2, '0');
+      glow.addColorStop(0, `${nodeColor}${glowAlpha}`);
+      glow.addColorStop(1, `${nodeColor}00`);
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(node.x, node.y, 45, 0, Math.PI * 2);
+      ctx.arc(node.x, node.y, 45 + beat.pulse * 4, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#25241f';
@@ -243,7 +247,7 @@
       ctx.arc(node.x, node.y, 24, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.strokeStyle = active ? node.accent : 'rgba(216, 194, 155, .58)';
+      ctx.strokeStyle = active || missed ? nodeColor : 'rgba(216, 194, 155, .58)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(node.x, node.y, 19, 0, Math.PI * 2);
@@ -259,13 +263,13 @@
         ctx.stroke();
       }
 
-      ctx.strokeStyle = active ? node.accent : '#ead3a6';
+      ctx.strokeStyle = active || missed ? nodeColor : '#ead3a6';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(node.x, node.y);
       ctx.lineTo(node.x + Math.cos(angle) * 14, node.y + Math.sin(angle) * 14);
       ctx.stroke();
-      ctx.fillStyle = active ? node.accent : '#f0d7a4';
+      ctx.fillStyle = active || missed ? nodeColor : '#f0d7a4';
       ctx.beginPath();
       ctx.arc(node.x, node.y, active ? 4 : 3, 0, Math.PI * 2);
       ctx.fill();
@@ -274,30 +278,30 @@
       ctx.font = '7px "DM Mono", monospace';
       ctx.fillStyle = '#ded0b5';
       ctx.fillText(`${index + 1} · ${node.label}`, node.x, node.y + 37);
-      ctx.fillStyle = active ? node.accent : 'rgba(215, 205, 184, .72)';
-      ctx.fillText(active ? 'LAP HELD' : 'IN MOTION', node.x, node.y + 47);
+      ctx.fillStyle = nodeColor;
+      ctx.fillText(missed ? 'MISSED' : active ? 'SYNCED' : 'WAITING', node.x, node.y + 47);
     });
   }
 
-  function drawInteractionPrompt() {
+  function drawInteractionPrompt(nowMs) {
     if (mode !== 'playing') return;
     const nearby = chronographNodes.find(node => Math.hypot(player.x - node.x, player.y - node.y) <= 42);
     if (!nearby) return;
-    const message = nearby.markedAngle === null ? `E  MARK ${nearby.label} LAP` : `E  RELEASE ${nearby.label} LAP`;
+    const message = nearby.synchronized ? `${nearby.label} NODE SYNCED` : `E  SYNC ${nearby.label} ON BEAT`;
     ctx.save();
     ctx.font = '9px "DM Mono", monospace';
     const width = ctx.measureText(message).width + 18;
     const x = Math.max(12, Math.min(W - width - 12, player.x - width / 2));
     const y = Math.max(48, player.y - 49);
     roundedRect(x, y, width, 22, 3, 'rgba(25, 23, 19, .94)', 'rgba(229, 177, 112, .65)');
-    ctx.fillStyle = '#f1d4a9';
+    ctx.fillStyle = nearby.feedbackUntil > nowMs && !nearby.synchronized ? '#ef8b79' : '#f1d4a9';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(message, x + width / 2, y + 11);
     ctx.restore();
   }
 
-  function playNodeTone(marked) {
+  function playTimingTone(grade) {
     const AudioContextType = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextType) return;
     try {
@@ -306,15 +310,18 @@
       const oscillator = audioContext.createOscillator();
       const volume = audioContext.createGain();
       const now = audioContext.currentTime;
-      oscillator.type = 'triangle';
-      oscillator.frequency.setValueAtTime(marked ? 660 : 440, now);
+      const missed = grade === 'MISSED';
+      const duration = missed ? .3 : .24;
+      oscillator.type = missed ? 'sawtooth' : 'triangle';
+      oscillator.frequency.setValueAtTime(missed ? 190 : grade === 'PERFECT' ? 780 : 560, now);
+      oscillator.frequency.exponentialRampToValueAtTime(missed ? 115 : 920, now + duration);
       volume.gain.setValueAtTime(0.0001, now);
-      volume.gain.exponentialRampToValueAtTime(0.065, now + 0.015);
-      volume.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+      volume.gain.exponentialRampToValueAtTime(missed ? 0.045 : 0.065, now + 0.015);
+      volume.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       oscillator.connect(volume);
       volume.connect(audioContext.destination);
       oscillator.start(now);
-      oscillator.stop(now + 0.25);
+      oscillator.stop(now + duration + .01);
     } catch (error) {
       audioContext = undefined;
     }
@@ -335,14 +342,25 @@
       return;
     }
 
-    if (nearestNode.markedAngle === null) {
-      nearestNode.markedAngle = elapsed * nearestNode.speed + nearestNode.offset;
-    } else {
-      nearestNode.markedAngle = null;
+    if (nearestNode.synchronized) {
+      showToast(`${nearestNode.label} NODE ALREADY SYNCED`);
+      return;
     }
-    const marked = nearestNode.markedAngle !== null;
-    playNodeTone(marked);
-    showToast(`${nearestNode.label} LAP ${marked ? 'MARKED' : 'RELEASED'}`);
+    const nowMs = performance.now();
+    const timingError = Math.abs(getBeatState(nowMs).deltaMs);
+    if (timingError > GOOD_WINDOW_MS) {
+      nearestNode.feedbackUntil = nowMs + 800;
+      playTimingTone('MISSED');
+      showToast(`MISSED · ${nearestNode.label} NODE · TRY NEXT BEAT`);
+      return;
+    }
+    const grade = timingError <= PERFECT_WINDOW_MS ? 'PERFECT' : 'GOOD';
+    nearestNode.markedAngle = elapsed * nearestNode.speed + nearestNode.offset;
+    nearestNode.synchronized = true;
+    nearestNode.feedbackUntil = nowMs + 1000;
+    playTimingTone(grade);
+    updateHud();
+    showToast(`${grade} · ${nearestNode.label} NODE SYNCED`);
   }
 
   function drawFurnace(item, index) {
@@ -507,12 +525,13 @@
   }
 
   function drawScene() {
+    const nowMs = performance.now();
     drawBackground();
     drawProps();
-    drawChronograph();
+    drawChronograph(nowMs);
     seals.forEach(drawSeal);
     drawPlayer();
-    drawInteractionPrompt();
+    drawInteractionPrompt(nowMs);
     if (mode === 'title' || mode === 'instructions') {
       const vignette = ctx.createLinearGradient(0, 0, W, 0);
       vignette.addColorStop(0, 'rgba(10, 11, 10, .58)');
@@ -541,6 +560,12 @@
     scoreValue.textContent = String(player.score).padStart(2, '0');
     healthIcons.innerHTML = `${'<span>◆</span>'.repeat(player.health)}${'<span class="lost-heart">◇</span>'.repeat(3 - player.health)}`;
     healthIcons.setAttribute('aria-label', `${player.health} health remaining`);
+    const synchronizedCount = chronographNodes.filter(node => node.synchronized).length;
+    syncValue.textContent = String(synchronizedCount);
+    syncMeter.querySelectorAll('span').forEach((segment, index) => {
+      segment.classList.toggle('filled', index < synchronizedCount);
+    });
+    syncMeter.setAttribute('aria-label', `${synchronizedCount} of 2 nodes synchronized`);
   }
 
   function finish(won) {
@@ -557,13 +582,18 @@
   function resetGame() {
     player.x = 480; player.y = 336; player.health = 3; player.score = 0; player.invulnerable = 0; player.walk = 0;
     seals.forEach(seal => { seal.collected = false; });
-    chronographNodes.forEach(node => { node.markedAngle = null; });
+    chronographNodes.forEach(node => {
+      node.markedAngle = null;
+      node.synchronized = false;
+      node.feedbackUntil = 0;
+    });
     keys.clear();
     updateHud();
   }
 
   function startGame() {
     resetGame();
+    beatEpoch = performance.now();
     mode = 'playing';
     startScreen.hidden = true;
     instructionsScreen.hidden = true;
@@ -621,6 +651,7 @@
 
   function frame(timestamp) {
     const dt = Math.min((timestamp - lastTime) / 1000 || 0, .04);
+    const nowMs = performance.now();
     lastTime = timestamp;
     elapsed += dt;
     if (toastTimer > 0) {
@@ -628,7 +659,8 @@
       if (toastTimer <= 0) toast.classList.remove('visible');
     }
     update(dt);
-    drawScene();
+    updateBeatIndicator(nowMs);
+    drawScene(nowMs);
     requestAnimationFrame(frame);
   }
 
