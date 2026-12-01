@@ -99,6 +99,10 @@ kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border:
 .thermal-status { color: #c4b393; white-space: nowrap; }
 .thermal-status.warning { color: #ffc274; text-shadow: 0 0 8px rgba(255, 157, 69, .56); }
 .thermal-status.urgent { color: #ff7158; text-shadow: 0 0 8px rgba(255, 66, 50, .72); }
+.environment-status { color: #d7bd91; white-space: nowrap; }
+.environment-status.warning, .floor-status.warning { color: #ffd08a; text-shadow: 0 0 8px rgba(255, 174, 85, .55); }
+.floor-status { color: #a9d8cf; white-space: nowrap; }
+.floor-status.urgent { color: #ff826b; text-shadow: 0 0 8px rgba(255, 75, 58, .62); }
 .hud-sync { min-width: 62px; align-items: flex-start; }
 .sync-meter { width: 48px; display: flex; gap: 3px; }
 .sync-meter span { flex: 1; height: 3px; background: rgba(215, 205, 184, .28); }
@@ -187,7 +191,7 @@ kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border:
   .hud-group strong.level-timer { font-size: 9px; }
   .checkpoint-status { font-size: 5px; letter-spacing: .08em; }
   .shadow-status { font-size: 5px; letter-spacing: .08em; }
-  .thermal-status { font-size: 5px; letter-spacing: .08em; }
+  .thermal-status, .environment-status, .floor-status { font-size: 5px; letter-spacing: .08em; }
   .hud-sync { min-width: 43px; }
   .sync-meter { width: 38px; }
   .health-icons { gap: 3px; font-size: 10px; }

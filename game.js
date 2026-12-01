@@ -22,6 +22,8 @@
   const shadowStatus = document.getElementById('shadow-status');
   const secondaryShadowStatus = document.getElementById('secondary-shadow-status');
   const thermalStatus = document.getElementById('thermal-status');
+  const environmentStatus = document.getElementById('environment-status');
+  const floorStatus = document.getElementById('floor-status');
   const levelTimerLabel = document.getElementById('level-timer-label');
   const levelTimerValue = document.getElementById('level-timer');
   const toast = document.getElementById('toast');
@@ -200,6 +202,19 @@
     { x: 720, y: 386, w: 86, h: 86, kind: 'gear' },
     { x: 408, y: 190, w: 144, h: 72, kind: 'gear' }
   ];
+  const LEVEL_FOUR_THERMAL_PATTERN_SECONDS = 30;
+  const LEVEL_FOUR_PATTERN_WARNING_SECONDS = 2.5;
+  const LEVEL_FOUR_TILE_CYCLE_SECONDS = 18;
+  const LEVEL_FOUR_TILE_WARNING_SECONDS = 2.8;
+  const LEVEL_FOUR_TILE_COLLAPSE_SECONDS = 3.2;
+  const LEVEL_FOUR_OBSTACLE_CYCLE_SECONDS = 14;
+  const LEVEL_FOUR_OBSTACLE_WARNING_SECONDS = 2.5;
+  const LEVEL_FOUR_OBSTACLE_ACTIVE_SECONDS = 5.5;
+  const levelFourThermalPatternNames = ['ESCAPEMENT', 'CROSSFEED', 'BACKPRESSURE'];
+  const levelFourSafeZones = [
+    { x: 44, y: 242, w: 70, h: 308, label: 'WEST BYPASS' },
+    { x: 846, y: 242, w: 70, h: 308, label: 'EAST BYPASS' }
+  ];
   const levelFourThermalCracks = [
     {
       label: 'WEST ESCAPEMENT',
@@ -207,6 +222,11 @@
       width: 118,
       height: 16,
       path: [{ x: 214, y: 300 }, { x: 382, y: 300 }],
+      patternPaths: [
+        [{ x: 214, y: 300 }, { x: 382, y: 300 }],
+        [{ x: 226, y: 344 }, { x: 398, y: 344 }],
+        [{ x: 210, y: 270 }, { x: 374, y: 270 }]
+      ],
       segmentSeconds: 1.8,
       pathOffset: .2,
       startDelay: 0
@@ -217,6 +237,11 @@
       width: 16,
       height: 108,
       path: [{ x: 600, y: 270 }, { x: 600, y: 414 }],
+      patternPaths: [
+        [{ x: 600, y: 270 }, { x: 600, y: 414 }],
+        [{ x: 648, y: 268 }, { x: 648, y: 414 }],
+        [{ x: 556, y: 268 }, { x: 556, y: 408 }]
+      ],
       segmentSeconds: 1.7,
       pathOffset: .9,
       startDelay: 1.8
@@ -227,6 +252,11 @@
       width: 126,
       height: 16,
       path: [{ x: 330, y: 482 }, { x: 500, y: 482 }, { x: 552, y: 516 }, { x: 402, y: 516 }],
+      patternPaths: [
+        [{ x: 330, y: 482 }, { x: 500, y: 482 }, { x: 552, y: 516 }, { x: 402, y: 516 }],
+        [{ x: 300, y: 470 }, { x: 470, y: 470 }, { x: 520, y: 500 }, { x: 372, y: 500 }],
+        [{ x: 380, y: 520 }, { x: 545, y: 520 }, { x: 590, y: 490 }, { x: 430, y: 490 }]
+      ],
       segmentSeconds: 1.25,
       pathOffset: .6,
       startDelay: 4.6
@@ -237,9 +267,41 @@
       width: 108,
       height: 16,
       path: [{ x: 606, y: 228 }, { x: 770, y: 228 }],
+      patternPaths: [
+        [{ x: 606, y: 228 }, { x: 770, y: 228 }],
+        [{ x: 594, y: 260 }, { x: 760, y: 260 }],
+        [{ x: 630, y: 284 }, { x: 782, y: 284 }]
+      ],
       segmentSeconds: 1.6,
       pathOffset: 1.2,
       startDelay: 6.8
+    }
+  ];
+  const levelFourCollapsingTiles = [
+    { x: 242, y: 354, w: 62, h: 48, startDelay: 12, cycleSeconds: 18 },
+    { x: 350, y: 362, w: 62, h: 48, startDelay: 19, cycleSeconds: 18 },
+    { x: 575, y: 354, w: 62, h: 48, startDelay: 26, cycleSeconds: 17 },
+    { x: 680, y: 356, w: 62, h: 48, startDelay: 33, cycleSeconds: 17 },
+    { x: 292, y: 490, w: 62, h: 48, startDelay: 40, cycleSeconds: 16 },
+    { x: 470, y: 490, w: 62, h: 48, startDelay: 47, cycleSeconds: 16 },
+    { x: 646, y: 490, w: 62, h: 48, startDelay: 54, cycleSeconds: 15 }
+  ];
+  const levelFourMovingObstacles = [
+    {
+      label: 'SLIDE HAMMER',
+      kind: 'hammer',
+      width: 54,
+      height: 22,
+      unlockTime: 0,
+      path: [{ x: 254, y: 356 }, { x: 390, y: 356 }]
+    },
+    {
+      label: 'PISTON RAM',
+      kind: 'piston',
+      width: 34,
+      height: 44,
+      unlockTime: 42,
+      path: [{ x: 574, y: 274 }, { x: 574, y: 388 }]
     }
   ];
   const levelFourSeals = [
@@ -749,6 +811,8 @@
   }
 
   function getMovingThermalCrackPhase(crack) {
+    const patternWarningRemaining = level === 4 ? getLevelFourPatternWarningRemaining() : null;
+    if (patternWarningRemaining !== null) return 'warning';
     const elapsed = thermalHazardTime - crack.startDelay;
     if (elapsed < 0) return 'cooldown';
     const phase = elapsed % THERMAL_CRACK_CYCLE_SECONDS;
@@ -757,16 +821,40 @@
     return 'cooldown';
   }
 
+  function getLevelFourThermalPatternState() {
+    const phase = thermalHazardTime % LEVEL_FOUR_THERMAL_PATTERN_SECONDS;
+    return {
+      index: Math.floor(thermalHazardTime / LEVEL_FOUR_THERMAL_PATTERN_SECONDS) % levelFourThermalPatternNames.length,
+      phase,
+      remaining: LEVEL_FOUR_THERMAL_PATTERN_SECONDS - phase
+    };
+  }
+
+  function getLevelFourPatternWarningRemaining() {
+    const pattern = getLevelFourThermalPatternState();
+    if (pattern.remaining <= LEVEL_FOUR_PATTERN_WARNING_SECONDS) return pattern.remaining;
+    if (thermalHazardTime >= LEVEL_FOUR_THERMAL_PATTERN_SECONDS && pattern.phase < LEVEL_FOUR_PATTERN_WARNING_SECONDS) {
+      return LEVEL_FOUR_PATTERN_WARNING_SECONDS - pattern.phase;
+    }
+    return null;
+  }
+
+  function getMovingThermalCrackPath(crack) {
+    if (level !== 4 || !crack.patternPaths) return crack.path;
+    return crack.patternPaths[getLevelFourThermalPatternState().index];
+  }
+
   function getMovingThermalCrackPosition(crack) {
-    const segmentCount = crack.path.length - 1;
+    const path = getMovingThermalCrackPath(crack);
+    const segmentCount = path.length - 1;
     const travelSeconds = crack.segmentSeconds * segmentCount;
     const cycleSeconds = travelSeconds * 2;
     const cycleTime = ((thermalHazardTime + crack.pathOffset) % cycleSeconds + cycleSeconds) % cycleSeconds;
     const pathTime = cycleTime <= travelSeconds ? cycleTime : cycleSeconds - cycleTime;
     const segmentIndex = Math.min(segmentCount - 1, Math.floor(pathTime / crack.segmentSeconds));
     const progress = (pathTime - segmentIndex * crack.segmentSeconds) / crack.segmentSeconds;
-    const start = crack.path[segmentIndex];
-    const end = crack.path[segmentIndex + 1];
+    const start = path[segmentIndex];
+    const end = path[segmentIndex + 1];
     return {
       x: start.x + (end.x - start.x) * progress,
       y: start.y + (end.y - start.y) * progress
@@ -783,6 +871,74 @@
     };
   }
 
+  function getMovingThermalCrackWarningCountdown(crack) {
+    const patternWarningRemaining = level === 4 ? getLevelFourPatternWarningRemaining() : null;
+    if (patternWarningRemaining !== null) return patternWarningRemaining;
+    const elapsed = thermalHazardTime - crack.startDelay;
+    if (elapsed < 0) return null;
+    const phase = elapsed % THERMAL_CRACK_CYCLE_SECONDS;
+    return phase < THERMAL_CRACK_WARNING_SECONDS ? THERMAL_CRACK_WARNING_SECONDS - phase : null;
+  }
+
+  function getCollapsingTileState(tile) {
+    const elapsed = thermalHazardTime - tile.startDelay;
+    if (elapsed < 0) return { phase: 'safe', countdown: -elapsed };
+    const phaseTime = elapsed % tile.cycleSeconds;
+    if (phaseTime < LEVEL_FOUR_TILE_WARNING_SECONDS) {
+      return { phase: 'warning', countdown: LEVEL_FOUR_TILE_WARNING_SECONDS - phaseTime };
+    }
+    if (phaseTime < LEVEL_FOUR_TILE_WARNING_SECONDS + LEVEL_FOUR_TILE_COLLAPSE_SECONDS) {
+      return {
+        phase: 'collapsed',
+        countdown: LEVEL_FOUR_TILE_WARNING_SECONDS + LEVEL_FOUR_TILE_COLLAPSE_SECONDS - phaseTime
+      };
+    }
+    return { phase: 'safe', countdown: tile.cycleSeconds - phaseTime };
+  }
+
+  function getMovingObstacleState(obstacle) {
+    const elapsed = thermalHazardTime - obstacle.unlockTime;
+    const start = obstacle.path[0];
+    const end = obstacle.path[obstacle.path.length - 1];
+    if (elapsed < 0) return { phase: 'dormant', countdown: -elapsed, position: start };
+
+    const phaseTime = elapsed % LEVEL_FOUR_OBSTACLE_CYCLE_SECONDS;
+    if (phaseTime < LEVEL_FOUR_OBSTACLE_WARNING_SECONDS) {
+      return { phase: 'warning', countdown: LEVEL_FOUR_OBSTACLE_WARNING_SECONDS - phaseTime, position: start };
+    }
+    if (phaseTime < LEVEL_FOUR_OBSTACLE_WARNING_SECONDS + LEVEL_FOUR_OBSTACLE_ACTIVE_SECONDS) {
+      const progress = (phaseTime - LEVEL_FOUR_OBSTACLE_WARNING_SECONDS) / LEVEL_FOUR_OBSTACLE_ACTIVE_SECONDS;
+      return {
+        phase: 'active',
+        countdown: LEVEL_FOUR_OBSTACLE_WARNING_SECONDS + LEVEL_FOUR_OBSTACLE_ACTIVE_SECONDS - phaseTime,
+        position: {
+          x: start.x + (end.x - start.x) * progress,
+          y: start.y + (end.y - start.y) * progress
+        }
+      };
+    }
+    return {
+      phase: 'cooldown',
+      countdown: LEVEL_FOUR_OBSTACLE_CYCLE_SECONDS - phaseTime,
+      position: end
+    };
+  }
+
+  function getMovingObstacleBounds(obstacle, state = getMovingObstacleState(obstacle)) {
+    return {
+      x: state.position.x - obstacle.width / 2,
+      y: state.position.y - obstacle.height / 2,
+      w: obstacle.width,
+      h: obstacle.height
+    };
+  }
+
+  function isInEnvironmentalSafeZone(x, y) {
+    return level === 4 && levelFourSafeZones.some(zone =>
+      x >= zone.x && x <= zone.x + zone.w && y >= zone.y && y <= zone.y + zone.h
+    );
+  }
+
   function updateMovingThermalCrackHud() {
     if (level < 3) return;
     const cracks = getMovingThermalCracks();
@@ -794,6 +950,38 @@
       : warningCount > 0 ? `WARNING · ${warningCount} MOVING CRACK${warningCount === 1 ? '' : 'S'}` : 'THERMAL CRACKS COOL';
     thermalStatus.classList.toggle('urgent', activeCount > 0);
     thermalStatus.classList.toggle('warning', activeCount === 0 && warningCount > 0);
+  }
+
+  function updateLevelFourHazardHud() {
+    if (level !== 4) return;
+    const pattern = getLevelFourThermalPatternState();
+    const stage = Math.min(4, Math.floor(thermalHazardTime / 45) + 1);
+    environmentStatus.textContent = `PATTERN ${levelFourThermalPatternNames[pattern.index]} · NEXT SHIFT IN ${pattern.remaining.toFixed(1)}s · STAGE ${stage}`;
+    environmentStatus.classList.toggle('warning', getLevelFourPatternWarningRemaining() !== null);
+
+    const tileStates = levelFourCollapsingTiles.map(tile => getCollapsingTileState(tile));
+    const warningTiles = tileStates.filter(state => state.phase === 'warning');
+    const collapsedTiles = tileStates.filter(state => state.phase === 'collapsed');
+    const nextTileChange = Math.min(...tileStates.map(state => state.countdown));
+    const movingStates = levelFourMovingObstacles.map(obstacle => getMovingObstacleState(obstacle));
+    const activeObstacles = movingStates.filter(state => state.phase === 'active').length;
+    const nextObstacle = movingStates
+      .map((state, index) => ({ state, obstacle: levelFourMovingObstacles[index] }))
+      .filter(item => item.state.phase === 'dormant' || item.state.phase === 'warning')
+      .sort((a, b) => a.state.countdown - b.state.countdown)[0];
+    const tileLabel = warningTiles.length > 0
+      ? `FLOOR WARN ${warningTiles.length} · DROP ${Math.min(...warningTiles.map(state => state.countdown)).toFixed(1)}s`
+      : collapsedTiles.length > 0
+        ? `FLOOR VOID ${collapsedTiles.length} · CLEAR ${Math.min(...collapsedTiles.map(state => state.countdown)).toFixed(1)}s`
+        : `FLOOR SAFE · NEXT ${nextTileChange.toFixed(1)}s`;
+    const obstacleLabel = activeObstacles > 0
+      ? ` · ${activeObstacles} MECHANISM${activeObstacles === 1 ? '' : 'S'} MOVING`
+      : nextObstacle
+        ? ` · ${nextObstacle.obstacle.label} ${nextObstacle.state.phase === 'warning' ? 'IN' : 'ON IN'} ${nextObstacle.state.countdown.toFixed(1)}s`
+        : '';
+    floorStatus.textContent = `${tileLabel}${obstacleLabel}`;
+    floorStatus.classList.toggle('warning', warningTiles.length > 0);
+    floorStatus.classList.toggle('urgent', collapsedTiles.length > 0);
   }
 
   function drawThermalCracks(nowMs) {
@@ -860,6 +1048,7 @@
       const bounds = getMovingThermalCrackBounds(crack);
       const centerX = bounds.x + bounds.w / 2;
       const centerY = bounds.y + bounds.h / 2;
+      const warningCountdown = getMovingThermalCrackWarningCountdown(crack);
 
       ctx.save();
       ctx.shadowColor = color;
@@ -905,7 +1094,11 @@
       ctx.textAlign = 'center';
       ctx.font = '7px "DM Mono", monospace';
       ctx.fillStyle = warning ? '#ffd59a' : '#ffb09a';
-      ctx.fillText(warning ? `${crack.label} · !` : `${crack.label} · HOT`, centerX, bounds.y - 6 - pulse * 2);
+      ctx.fillText(
+        warning ? `${crack.label} · ${warningCountdown.toFixed(1)}s` : `${crack.label} · HOT`,
+        centerX,
+        bounds.y - 6 - pulse * 2
+      );
       if (warning) {
         ctx.strokeStyle = `rgba(255, 174, 85, ${.45 + pulse * .4})`;
         ctx.lineWidth = 1;
@@ -913,6 +1106,132 @@
         ctx.arc(centerX, centerY, 8 + pulse * 4, 0, Math.PI * 2);
         ctx.stroke();
       }
+      ctx.restore();
+    });
+  }
+
+  function drawLevelFourSafeZones() {
+    if (level !== 4) return;
+    levelFourSafeZones.forEach(zone => {
+      ctx.save();
+      ctx.fillStyle = 'rgba(77, 198, 180, .055)';
+      ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
+      ctx.strokeStyle = 'rgba(115, 223, 201, .42)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 5]);
+      ctx.strokeRect(zone.x, zone.y, zone.w, zone.h);
+      ctx.setLineDash([]);
+      ctx.textAlign = 'center';
+      ctx.font = '6px "DM Mono", monospace';
+      ctx.fillStyle = 'rgba(143, 230, 220, .8)';
+      ctx.fillText(zone.label, zone.x + zone.w / 2, zone.y + 12);
+      ctx.restore();
+    });
+  }
+
+  function drawCollapsingTiles(nowMs) {
+    if (level !== 4) return;
+    levelFourCollapsingTiles.forEach(tile => {
+      const state = getCollapsingTileState(tile);
+      if (state.phase === 'safe') return;
+      const warning = state.phase === 'warning';
+      const pulse = .5 + Math.sin(nowMs / (warning ? 95 : 150) + tile.startDelay) * .5;
+      const color = warning ? '#ffc06b' : '#f24e38';
+
+      ctx.save();
+      ctx.shadowColor = color;
+      ctx.shadowBlur = warning ? 7 + pulse * 8 : 13 + pulse * 10;
+      ctx.fillStyle = warning
+        ? `rgba(255, 164, 73, ${.12 + pulse * .13})`
+        : `rgba(13, 12, 14, ${.76 + pulse * .12})`;
+      ctx.fillRect(tile.x, tile.y, tile.w, tile.h);
+      ctx.strokeStyle = warning
+        ? `rgba(255, 192, 107, ${.55 + pulse * .35})`
+        : `rgba(242, 78, 56, ${.68 + pulse * .25})`;
+      ctx.lineWidth = warning ? 1.5 : 2;
+      ctx.beginPath();
+      ctx.moveTo(tile.x + 5, tile.y + 8);
+      ctx.lineTo(tile.x + tile.w * .34, tile.y + tile.h * .42);
+      ctx.lineTo(tile.x + tile.w * .52, tile.y + tile.h * .24);
+      ctx.lineTo(tile.x + tile.w * .7, tile.y + tile.h * .72);
+      ctx.lineTo(tile.x + tile.w - 5, tile.y + tile.h - 7);
+      ctx.moveTo(tile.x + tile.w * .34, tile.y + tile.h * .42);
+      ctx.lineTo(tile.x + tile.w * .25, tile.y + tile.h - 5);
+      ctx.moveTo(tile.x + tile.w * .7, tile.y + tile.h * .72);
+      ctx.lineTo(tile.x + tile.w * .82, tile.y + tile.h * .2);
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.font = '7px "DM Mono", monospace';
+      ctx.fillStyle = warning ? '#ffe0ad' : '#ff9988';
+      ctx.fillText(
+        warning ? `DROP IN ${state.countdown.toFixed(1)}s` : 'FLOOR VOID',
+        tile.x + tile.w / 2,
+        tile.y - 5 - pulse * 2
+      );
+      ctx.restore();
+    });
+  }
+
+  function drawMovingObstacles(nowMs) {
+    if (level !== 4) return;
+    levelFourMovingObstacles.forEach(obstacle => {
+      const state = getMovingObstacleState(obstacle);
+      const deployWarning = state.phase === 'dormant'
+        && state.countdown <= LEVEL_FOUR_OBSTACLE_WARNING_SECONDS;
+      if (state.phase === 'dormant' && !deployWarning) return;
+      const warning = state.phase === 'warning' || deployWarning;
+      const active = state.phase === 'active';
+      const position = state.position;
+      const pulse = .5 + Math.sin(nowMs / (warning ? 105 : 165) + obstacle.unlockTime) * .5;
+      const color = warning ? '#ffd07d' : active ? '#f07845' : '#87949a';
+      const pathStart = obstacle.path[0];
+      const pathEnd = obstacle.path[obstacle.path.length - 1];
+
+      ctx.save();
+      ctx.globalAlpha = state.phase === 'cooldown' ? .24 : .75;
+      ctx.strokeStyle = warning ? 'rgba(255, 197, 108, .64)' : 'rgba(237, 130, 77, .35)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.moveTo(pathStart.x, pathStart.y);
+      ctx.lineTo(pathEnd.x, pathEnd.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = state.phase === 'cooldown' ? .38 : 1;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = warning ? 8 + pulse * 9 : active ? 12 + pulse * 12 : 4;
+      ctx.fillStyle = warning
+        ? `rgba(255, 184, 89, ${.42 + pulse * .25})`
+        : active ? 'rgba(83, 38, 29, .96)' : 'rgba(46, 52, 54, .82)';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+
+      if (obstacle.kind === 'hammer') {
+        ctx.fillRect(position.x - obstacle.width / 2, position.y - obstacle.height / 2, obstacle.width, obstacle.height);
+        ctx.strokeRect(position.x - obstacle.width / 2, position.y - obstacle.height / 2, obstacle.width, obstacle.height);
+        ctx.fillStyle = '#d7c3a0';
+        ctx.fillRect(position.x - obstacle.width / 2 + 5, position.y - 3, 5, 6);
+        ctx.fillRect(position.x + obstacle.width / 2 - 10, position.y - 3, 5, 6);
+      } else {
+        ctx.fillRect(position.x - obstacle.width / 2, position.y - obstacle.height / 2, obstacle.width, obstacle.height);
+        ctx.strokeRect(position.x - obstacle.width / 2, position.y - obstacle.height / 2, obstacle.width, obstacle.height);
+        ctx.beginPath();
+        ctx.moveTo(position.x - 7, position.y - obstacle.height / 2 + 6);
+        ctx.lineTo(position.x + 7, position.y - obstacle.height / 2 + 6);
+        ctx.moveTo(position.x - 7, position.y + obstacle.height / 2 - 6);
+        ctx.lineTo(position.x + 7, position.y + obstacle.height / 2 - 6);
+        ctx.stroke();
+      }
+
+      ctx.textAlign = 'center';
+      ctx.font = '6px "DM Mono", monospace';
+      ctx.fillStyle = color;
+      const actionLabel = deployWarning
+        ? `DEPLOY IN ${state.countdown.toFixed(1)}s`
+        : warning ? `MOVES IN ${state.countdown.toFixed(1)}s`
+          : active ? 'MOVING'
+            : state.phase === 'cooldown' ? `REST · MOVES IN ${state.countdown.toFixed(1)}s` : 'RESTING';
+      ctx.fillText(`${obstacle.label} · ${actionLabel}`, position.x, position.y - obstacle.height / 2 - 7);
       ctx.restore();
     });
   }
@@ -1668,8 +1987,11 @@
   function drawScene() {
     const nowMs = performance.now();
     drawBackground();
+    drawLevelFourSafeZones();
     drawThermalCracks(nowMs);
+    drawCollapsingTiles(nowMs);
     drawMovingThermalCracks(nowMs);
+    drawMovingObstacles(nowMs);
     drawProps();
     drawChronograph(nowMs);
     drawRelays(nowMs);
@@ -1772,6 +2094,8 @@
     shadowStatus.hidden = level < 3;
     secondaryShadowStatus.hidden = level !== 4;
     thermalStatus.hidden = level < 3;
+    environmentStatus.hidden = level !== 4;
+    floorStatus.hidden = level !== 4;
     lapIndicators.hidden = level !== 4;
   }
 
@@ -1850,7 +2174,7 @@
     player.health = player.maxHealth;
     player.score = checkpoint.score;
     player.facing = checkpoint.facing;
-    player.invulnerable = 0;
+    player.invulnerable = level === 4 ? 1.5 : 0;
     player.walk = 0;
     seals.forEach((seal, index) => { seal.collected = checkpoint.collectedSeals[index]; });
     chronographNodes.forEach((node, index) => {
@@ -1872,7 +2196,7 @@
     levelDeadlineMs = nowMs + getLevelTimeLimitMs();
     relayDeadlineMs = gamePhase === 'relays' ? nowMs + getRelayWindowMs() : 0;
     damageTimer = 0;
-    thermalHazardTime = 0;
+    if (level !== 4) thermalHazardTime = 0;
     shadowTime = 0;
     shadow.x = player.x;
     shadow.y = player.y;
@@ -2032,6 +2356,7 @@
     if (mode !== 'playing') return;
     if (level >= 2) thermalHazardTime += dt;
     updateMovingThermalCrackHud();
+    updateLevelFourHazardHud();
     let dx = 0; let dy = 0;
     if (keys.has('a') || keys.has('arrowleft')) dx -= 1;
     if (keys.has('d') || keys.has('arrowright')) dx += 1;
@@ -2070,16 +2395,25 @@
     const touchingThermalCrack = level === 2 && levelTwoThermalCracks.some(crack =>
       getThermalCrackPhase(crack) === 'active' && overlaps(box, crack)
     );
-    const touchingMovingThermalCrack = level >= 3 && getMovingThermalCracks().some(crack =>
+    const inEnvironmentalSafeZone = isInEnvironmentalSafeZone(player.x, player.y);
+    const touchingMovingThermalCrack = level >= 3 && !inEnvironmentalSafeZone && getMovingThermalCracks().some(crack =>
       getMovingThermalCrackPhase(crack) === 'active' && overlaps(box, getMovingThermalCrackBounds(crack))
     );
+    const touchingCollapsingTile = level === 4 && !inEnvironmentalSafeZone && levelFourCollapsingTiles.some(tile =>
+      getCollapsingTileState(tile).phase === 'collapsed' && overlaps(box, tile)
+    );
+    const touchingMovingObstacle = level === 4 && !inEnvironmentalSafeZone && levelFourMovingObstacles.some(obstacle => {
+      const state = getMovingObstacleState(obstacle);
+      return state.phase === 'active' && overlaps(box, getMovingObstacleBounds(obstacle, state));
+    });
     const shadowActive = level >= 3 && shadowTime >= SHADOW_TUTORIAL_SECONDS;
     const touchingPrimaryShadow = shadowActive
       && Math.hypot(player.x - shadow.x, player.y - shadow.y) <= SHADOW_COLLISION_DISTANCE;
     const touchingSecondaryShadow = level === 4 && shadowActive
       && Math.hypot(player.x - secondaryShadow.x, player.y - secondaryShadow.y) <= SHADOW_COLLISION_DISTANCE;
     const touchingShadow = touchingPrimaryShadow || touchingSecondaryShadow;
-    const inHeat = heatZones.some(zone => overlaps(box, zone)) || touchingThermalCrack || touchingMovingThermalCrack || touchingShadow;
+    const inHeat = heatZones.some(zone => overlaps(box, zone)) || touchingThermalCrack
+      || touchingMovingThermalCrack || touchingCollapsingTile || touchingMovingObstacle || touchingShadow;
     if (player.invulnerable > 0) player.invulnerable = Math.max(0, player.invulnerable - dt);
     if (inHeat && player.invulnerable <= 0) {
       damageTimer += dt;
@@ -2097,13 +2431,19 @@
             : touchingSecondaryShadow ? 'Shadow II caught you. Keep moving and use the warning to stay ahead.'
               : 'Shadow I caught you. Keep moving and use the warning to stay ahead.'
           : 'The shadow caught you. Keep moving and use the warning to stay ahead.';
+        const environmentalHitMessage = touchingMovingObstacle
+          ? 'MOVING MECHANISM STRIKES · TAKE THE BYPASS'
+          : touchingCollapsingTile ? 'FLOOR TILE COLLAPSES · MOVE TO STABLE GROUND'
+            : touchingMovingThermalCrack ? 'MOVING THERMAL CRACK BURNS · MOVE TO A SAFE TILE'
+              : touchingThermalCrack ? 'THERMAL CRACK BURNS  ·  STEP AWAY' : 'THE HEAT BITES  ·  STEP AWAY';
         showToast(touchingShadow
           ? shadowHitMessage
-          : touchingMovingThermalCrack ? 'MOVING THERMAL CRACK BURNS · MOVE TO A SAFE TILE'
-            : touchingThermalCrack ? 'THERMAL CRACK BURNS  ·  STEP AWAY' : 'THE HEAT BITES  ·  STEP AWAY');
+          : environmentalHitMessage);
         if (player.health <= 0) {
           const reason = level >= 3
             ? touchingShadow ? shadowDeathReason
+              : touchingMovingObstacle ? 'The moving mechanisms overwhelmed your health. Watch their warning countdowns and use the side bypasses.'
+                : touchingCollapsingTile ? 'The collapsing floor overwhelmed your health. Leave tiles during their warning countdown.'
               : 'The moving thermal cracks overwhelmed your health. Watch their warning cycle and move to a safe tile.'
             : undefined;
           finish(false, reason);
