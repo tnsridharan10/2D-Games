@@ -1874,7 +1874,7 @@
       ctx.stroke();
 
       const glow = ctx.createRadialGradient(relay.x, relay.y, 3, relay.x, relay.y, 47 + flash * 20);
-      glow.addColorStop(0, `${color}${Math.round(45 + pulse * 90 + flash * 110).toString(16).padStart(2, '0')}`);
+      glow.addColorStop(0, `${color}${Math.round(45 + pulse * 90 + flash * 110 + (active ? 0 : 24)).toString(16).padStart(2, '0')}`);
       glow.addColorStop(1, `${color}00`);
       ctx.globalAlpha = 1;
       ctx.fillStyle = glow;
