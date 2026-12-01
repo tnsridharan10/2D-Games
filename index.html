@@ -14,7 +14,7 @@
         <span class="mark" aria-hidden="true">✦</span>
         <span>THE CHRONICLES <i>OF THE KILN</i></span>
       </a>
-      <span class="chapter-label"><span class="live-dot"></span> CHAPTER I <b>/</b> THE FIRST FIRING</span>
+      <span id="chapter-label" class="chapter-label"><span class="live-dot"></span> CHAPTER I <b>/</b> THE FIRST FIRING</span>
     </header>
 
     <section class="game-frame" aria-label="Game screen">
@@ -61,20 +61,21 @@
       </section>
 
       <section id="next-chapter-screen" class="screen-panel compact-panel" aria-labelledby="next-chapter-title" hidden>
-        <div class="panel-rule"><span>CHRONICLE CONTINUES</span><span>✦</span></div>
-        <h2 id="next-chapter-title">Chapter II<br><em>awaits.</em></h2>
-        <p class="panel-copy">The first firing is complete. The next chamber has not yet been opened.</p>
+        <div class="panel-rule"><span>CHAPTER II · FIELD NOTES</span><span>✦</span></div>
+        <h2 id="next-chapter-title">The Burning<br><em>Passage.</em></h2>
+        <p class="panel-copy">Five embers. Three staggered chronograph hands. Three relays on separate beat phases. Reach the north kiln gate after all relays lock.</p>
         <div class="panel-actions">
+          <button id="start-level2-button" class="button button-primary" type="button"><span aria-hidden="true">▶</span> Enter the Passage</button>
           <button id="return-to-title-button" class="button button-quiet" type="button"><span aria-hidden="true">←</span> Return to Title</button>
         </div>
-        <div class="panel-foot"><span>LEVEL 2 · NOT YET AVAILABLE</span><span>✦</span></div>
+        <div class="panel-foot"><span>LEVEL 02 · THE BURNING PASSAGE</span><span>✦</span></div>
       </section>
 
       <div id="hud" class="hud" hidden aria-live="polite">
-        <div class="hud-group hud-level"><span class="hud-label">CHAPTER</span><strong>01 <i>/</i> THE FIRST FIRING</strong></div>
-        <div class="hud-group hud-sync"><span class="hud-label">CHRONOGRAPH</span><strong><span id="sync-value">0</span><i> / 2</i></strong><div id="sync-meter" class="sync-meter" aria-hidden="true"><span></span><span></span></div></div>
+        <div class="hud-group hud-level"><span class="hud-label">CHAPTER</span><strong><span id="chapter-number">01</span> <i>/</i> <span id="chapter-name">THE FIRST FIRING</span></strong></div>
+        <div class="hud-group hud-sync"><span class="hud-label">CHRONOGRAPH</span><strong><span id="sync-value">0</span><i> / <span id="sync-total">2</span></i></strong><div id="sync-meter" class="sync-meter" aria-hidden="true"><span></span><span></span></div></div>
         <div class="hud-group hud-health"><span class="hud-label">VITALITY</span><div id="health-icons" class="health-icons" aria-label="3 health remaining"><span>◆</span><span>◆</span><span>◆</span></div></div>
-        <div class="hud-group hud-score"><span class="hud-label">KILN SEALS</span><strong><span id="score-value">00</span><i> / 05</i></strong><span class="hud-label relay-label">RELAY CIRCUIT</span><strong class="relay-value"><span id="relay-value">0</span><i> / 2</i></strong><div id="relay-meter" class="sync-meter relay-meter" aria-hidden="true"><span></span><span></span></div></div>
+        <div class="hud-group hud-score"><span class="hud-label" id="collectible-label">KILN SEALS</span><strong><span id="score-value">00</span><i> / <span id="score-total">05</span></i></strong><span class="hud-label relay-label">RELAY CIRCUIT</span><strong class="relay-value"><span id="relay-value">0</span><i> / <span id="relay-total">2</span></i></strong><div id="relay-meter" class="sync-meter relay-meter" aria-hidden="true"><span></span><span></span></div></div>
         <div id="beat-indicator" class="beat-indicator" aria-live="off">
           <span class="beat-label">MASTER BEAT</span>
           <div id="beat-ring" class="beat-ring"><span id="beat-countdown">0.80</span><i class="beat-target beat-target-main" aria-hidden="true"></i><i class="beat-target beat-target-half" aria-hidden="true"></i></div>
@@ -82,9 +83,9 @@
         </div>
       </div>
       <div id="toast" class="toast" aria-live="polite"></div>
-      <div class="frame-caption"><span>THE SUNKEN WORKS</span><span>EST. BEFORE MEMORY</span></div>
+      <div class="frame-caption"><span id="room-caption">THE SUNKEN WORKS</span><span>EST. BEFORE MEMORY</span></div>
     </section>
-    <footer class="site-footer"><span>AN ATELIER OF ASH &amp; FIRE</span><span>WASD / ARROWS MOVE <b>·</b> E SYNC BOTH NODES ON BEAT</span></footer>
+    <footer class="site-footer"><span>AN ATELIER OF ASH &amp; FIRE</span><span id="controls-caption">WASD / ARROWS MOVE <b>·</b> E SYNC BOTH NODES ON BEAT</span></footer>
   </main>
   <script src="game.js"></script>
 </body>
