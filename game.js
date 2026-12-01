@@ -10,8 +10,17 @@
   const scoreValue = document.getElementById('score-value');
   const healthIcons = document.getElementById('health-icons');
   const toast = document.getElementById('toast');
+  const syncValue = document.getElementById('sync-value');
+  const syncMeter = document.getElementById('sync-meter');
+  const beatIndicator = document.getElementById('beat-indicator');
+  const beatRing = document.getElementById('beat-ring');
+  const beatCountdown = document.getElementById('beat-countdown');
+  const beatCaption = document.getElementById('beat-caption');
   const W = canvas.width;
   const H = canvas.height;
+  const BEAT_INTERVAL_MS = 800;
+  const PERFECT_WINDOW_MS = 80;
+  const GOOD_WINDOW_MS = 190;
   const keys = new Set();
   const walls = [
     { x: 0, y: 0, w: W, h: 34 }, { x: 0, y: H - 28, w: W, h: 28 },
@@ -38,8 +47,8 @@
     { x: 607, y: 475, collected: false }
   ];
   const chronographNodes = [
-    { x: 420, y: 336, label: 'LEFT', accent: '#e98b50', speed: 1.25, offset: 0, markedAngle: null },
-    { x: 540, y: 336, label: 'RIGHT', accent: '#83bda4', speed: -0.92, offset: 1.2, markedAngle: null }
+    { x: 420, y: 336, label: 'LEFT', accent: '#e98b50', speed: 1.25, offset: 0, markedAngle: null, synchronized: false, feedbackUntil: 0 },
+    { x: 540, y: 336, label: 'RIGHT', accent: '#83bda4', speed: -0.92, offset: 1.2, markedAngle: null, synchronized: false, feedbackUntil: 0 }
   ];
 
   const player = { x: 480, y: 336, w: 25, h: 29, speed: 184, health: 3, score: 0, invulnerable: 0, facing: 1, walk: 0 };
@@ -49,6 +58,33 @@
   let toastTimer = 0;
   let damageTimer = 0;
   let audioContext;
+  let beatEpoch = 0;
+
+  function getBeatState(nowMs = performance.now()) {
+    if (beatEpoch === 0) return { phaseMs: 0, deltaMs: 0, untilNextMs: BEAT_INTERVAL_MS, pulse: 0 };
+    const phaseMs = ((nowMs - beatEpoch) % BEAT_INTERVAL_MS + BEAT_INTERVAL_MS) % BEAT_INTERVAL_MS;
+    const deltaMs = phaseMs <= BEAT_INTERVAL_MS / 2 ? phaseMs : phaseMs - BEAT_INTERVAL_MS;
+    return {
+      phaseMs,
+      deltaMs,
+      untilNextMs: BEAT_INTERVAL_MS - phaseMs,
+      pulse: Math.exp(-phaseMs / 105)
+    };
+  }
+
+  function updateBeatIndicator(nowMs) {
+    if (mode !== 'playing') return;
+    const beat = getBeatState(nowMs);
+    const distance = Math.abs(beat.deltaMs);
+    beatCountdown.textContent = (beat.untilNextMs / 1000).toFixed(2);
+    beatIndicator.classList.toggle('window-perfect', distance <= PERFECT_WINDOW_MS);
+    beatIndicator.classList.toggle('window-good', distance > PERFECT_WINDOW_MS && distance <= GOOD_WINDOW_MS);
+    beatCaption.textContent = distance <= PERFECT_WINDOW_MS
+      ? 'PERFECT WINDOW'
+      : distance <= GOOD_WINDOW_MS ? 'GOOD WINDOW' : 'NEXT BEAT';
+    beatRing.style.transform = `scale(${(1 + beat.pulse * .18).toFixed(3)})`;
+    beatRing.style.boxShadow = `0 0 ${8 + beat.pulse * 20}px rgba(221, 145, 75, ${(0.16 + beat.pulse * .56).toFixed(2)})`;
+  }
 
   function roundedRect(x, y, w, h, radius, fill, stroke) {
     ctx.beginPath();
