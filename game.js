@@ -18,6 +18,7 @@
   const scoreValue = document.getElementById('score-value');
   const healthIcons = document.getElementById('health-icons');
   const shadowStatus = document.getElementById('shadow-status');
+  const thermalStatus = document.getElementById('thermal-status');
   const levelTimerLabel = document.getElementById('level-timer-label');
   const levelTimerValue = document.getElementById('level-timer');
   const toast = document.getElementById('toast');
@@ -133,6 +134,38 @@
     { x: 666, y: 378, w: 78, h: 58, kind: 'table' }
   ];
   const levelThreeHeatZones = [];
+  const levelThreeThermalCracks = [
+    {
+      label: 'WEST SWEEP',
+      orientation: 'horizontal',
+      width: 104,
+      height: 16,
+      path: [{ x: 190, y: 270 }, { x: 364, y: 270 }],
+      segmentSeconds: 2.2,
+      pathOffset: .3,
+      startDelay: 0
+    },
+    {
+      label: 'VERTICAL SURGE',
+      orientation: 'vertical',
+      width: 16,
+      height: 96,
+      path: [{ x: 600, y: 230 }, { x: 600, y: 345 }],
+      segmentSeconds: 2,
+      pathOffset: 1.1,
+      startDelay: 2.5
+    },
+    {
+      label: 'LOWER ZIGZAG',
+      orientation: 'horizontal',
+      width: 112,
+      height: 16,
+      path: [{ x: 340, y: 468 }, { x: 485, y: 468 }, { x: 550, y: 515 }, { x: 415, y: 515 }],
+      segmentSeconds: 1.5,
+      pathOffset: .8,
+      startDelay: 5
+    }
+  ];
   const levelThreeSeals = [
     { x: 230, y: 246, collected: false }, { x: 480, y: 94, collected: false },
     { x: 736, y: 258, collected: false }, { x: 360, y: 524, collected: false },
@@ -490,6 +523,53 @@
     return 'cooldown';
   }
 
+  function getMovingThermalCrackPhase(crack) {
+    const elapsed = thermalHazardTime - crack.startDelay;
+    if (elapsed < 0) return 'cooldown';
+    const phase = elapsed % THERMAL_CRACK_CYCLE_SECONDS;
+    if (phase < THERMAL_CRACK_WARNING_SECONDS) return 'warning';
+    if (phase < THERMAL_CRACK_WARNING_SECONDS + THERMAL_CRACK_ACTIVE_SECONDS) return 'active';
+    return 'cooldown';
+  }
+
+  function getMovingThermalCrackPosition(crack) {
+    const segmentCount = crack.path.length - 1;
+    const travelSeconds = crack.segmentSeconds * segmentCount;
+    const cycleSeconds = travelSeconds * 2;
+    const cycleTime = ((thermalHazardTime + crack.pathOffset) % cycleSeconds + cycleSeconds) % cycleSeconds;
+    const pathTime = cycleTime <= travelSeconds ? cycleTime : cycleSeconds - cycleTime;
+    const segmentIndex = Math.min(segmentCount - 1, Math.floor(pathTime / crack.segmentSeconds));
+    const progress = (pathTime - segmentIndex * crack.segmentSeconds) / crack.segmentSeconds;
+    const start = crack.path[segmentIndex];
+    const end = crack.path[segmentIndex + 1];
+    return {
+      x: start.x + (end.x - start.x) * progress,
+      y: start.y + (end.y - start.y) * progress
+    };
+  }
+
+  function getMovingThermalCrackBounds(crack) {
+    const position = getMovingThermalCrackPosition(crack);
+    return {
+      x: position.x - crack.width / 2,
+      y: position.y - crack.height / 2,
+      w: crack.width,
+      h: crack.height
+    };
+  }
+
+  function updateMovingThermalCrackHud() {
+    if (level !== 3) return;
+    const activeCount = levelThreeThermalCracks.filter(crack => getMovingThermalCrackPhase(crack) === 'active').length;
+    const warningCount = levelThreeThermalCracks.filter(crack => getMovingThermalCrackPhase(crack) === 'warning').length;
+    thermalStatus.textContent = activeCount > 0 && warningCount > 0
+      ? `ACTIVE ${activeCount} · WARNING ${warningCount}`
+      : activeCount > 0 ? `THERMAL ACTIVE · ${activeCount} CRACK${activeCount === 1 ? '' : 'S'}`
+      : warningCount > 0 ? `WARNING · ${warningCount} MOVING CRACK${warningCount === 1 ? '' : 'S'}` : 'THERMAL CRACKS COOL';
+    thermalStatus.classList.toggle('urgent', activeCount > 0);
+    thermalStatus.classList.toggle('warning', activeCount === 0 && warningCount > 0);
+  }
+
   function drawThermalCracks(nowMs) {
     if (level !== 2) return;
     levelTwoThermalCracks.forEach(crack => {
@@ -536,6 +616,75 @@
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.arc(centerX, crack.y - 8, 5 + pulse * 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+  }
+
+  function drawMovingThermalCracks(nowMs) {
+    if (level !== 3) return;
+    levelThreeThermalCracks.forEach(crack => {
+      const phase = getMovingThermalCrackPhase(crack);
+      if (phase === 'cooldown') return;
+
+      const warning = phase === 'warning';
+      const pulse = .5 + Math.sin(nowMs / (warning ? 105 : 155) + crack.pathOffset) * .5;
+      const color = warning ? '#ffae55' : '#ff4936';
+      const bounds = getMovingThermalCrackBounds(crack);
+      const centerX = bounds.x + bounds.w / 2;
+      const centerY = bounds.y + bounds.h / 2;
+
+      ctx.save();
+      ctx.shadowColor = color;
+      ctx.shadowBlur = warning ? 8 + pulse * 12 : 14 + pulse * 15;
+      ctx.fillStyle = warning ? `rgba(255, 143, 52, ${.12 + pulse * .12})` : `rgba(242, 48, 34, ${.24 + pulse * .18})`;
+      ctx.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
+      ctx.strokeStyle = warning ? `rgba(255, 158, 67, ${.55 + pulse * .35})` : `rgba(255, 61, 43, ${.72 + pulse * .28})`;
+      ctx.lineWidth = warning ? 2 : 3;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      if (crack.orientation === 'vertical') {
+        ctx.moveTo(centerX, bounds.y);
+        ctx.lineTo(centerX - 4, centerY - bounds.h * .24);
+        ctx.lineTo(centerX + 5, centerY);
+        ctx.lineTo(centerX - 4, centerY + bounds.h * .22);
+        ctx.lineTo(centerX, bounds.y + bounds.h);
+      } else {
+        ctx.moveTo(bounds.x, centerY);
+        ctx.lineTo(centerX - bounds.w * .34, centerY - 5);
+        ctx.lineTo(centerX - bounds.w * .17, centerY + 4);
+        ctx.lineTo(centerX, centerY - 6);
+        ctx.lineTo(centerX + bounds.w * .18, centerY + 5);
+        ctx.lineTo(centerX + bounds.w * .34, centerY - 3);
+        ctx.lineTo(bounds.x + bounds.w, centerY);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = warning ? 'rgba(255, 222, 147, .72)' : 'rgba(255, 178, 93, .95)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (crack.orientation === 'vertical') {
+        ctx.moveTo(centerX - 4, centerY - bounds.h * .24);
+        ctx.lineTo(centerX - 11, centerY - bounds.h * .28);
+        ctx.moveTo(centerX + 5, centerY);
+        ctx.lineTo(centerX + 12, centerY + 4);
+      } else {
+        ctx.moveTo(centerX - bounds.w * .17, centerY + 4);
+        ctx.lineTo(centerX - bounds.w * .12, centerY + 11);
+        ctx.moveTo(centerX + bounds.w * .18, centerY + 5);
+        ctx.lineTo(centerX + bounds.w * .22, centerY - 9);
+      }
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.font = '7px "DM Mono", monospace';
+      ctx.fillStyle = warning ? '#ffd59a' : '#ffb09a';
+      ctx.fillText(warning ? `${crack.label} · !` : `${crack.label} · HOT`, centerX, bounds.y - 6 - pulse * 2);
+      if (warning) {
+        ctx.strokeStyle = `rgba(255, 174, 85, ${.45 + pulse * .4})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, 8 + pulse * 4, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.restore();
@@ -1164,6 +1313,7 @@
     const nowMs = performance.now();
     drawBackground();
     drawThermalCracks(nowMs);
+    drawMovingThermalCracks(nowMs);
     drawProps();
     drawChronograph(nowMs);
     drawRelays(nowMs);
@@ -1246,6 +1396,7 @@
     levelTimerLabel.hidden = level !== 2;
     levelTimerValue.hidden = level !== 2;
     shadowStatus.hidden = level !== 3;
+    thermalStatus.hidden = level !== 3;
   }
 
   function finish(won, reason = '') {
@@ -1377,7 +1528,8 @@
 
   function update(dt) {
     if (mode !== 'playing') return;
-    if (level === 2) thermalHazardTime += dt;
+    if (level >= 2) thermalHazardTime += dt;
+    updateMovingThermalCrackHud();
     let dx = 0; let dy = 0;
     if (keys.has('a') || keys.has('arrowleft')) dx -= 1;
     if (keys.has('d') || keys.has('arrowright')) dx += 1;
@@ -1413,10 +1565,13 @@
     const touchingThermalCrack = level === 2 && levelTwoThermalCracks.some(crack =>
       getThermalCrackPhase(crack) === 'active' && overlaps(box, crack)
     );
+    const touchingMovingThermalCrack = level === 3 && levelThreeThermalCracks.some(crack =>
+      getMovingThermalCrackPhase(crack) === 'active' && overlaps(box, getMovingThermalCrackBounds(crack))
+    );
     const touchingShadow = level === 3
       && shadowTime >= SHADOW_TUTORIAL_SECONDS
       && Math.hypot(player.x - shadow.x, player.y - shadow.y) <= SHADOW_COLLISION_DISTANCE;
-    const inHeat = heatZones.some(zone => overlaps(box, zone)) || touchingThermalCrack || touchingShadow;
+    const inHeat = heatZones.some(zone => overlaps(box, zone)) || touchingThermalCrack || touchingMovingThermalCrack || touchingShadow;
     if (player.invulnerable > 0) player.invulnerable = Math.max(0, player.invulnerable - dt);
     if (inHeat && player.invulnerable <= 0) {
       damageTimer += dt;
@@ -1427,7 +1582,8 @@
         updateHud();
         showToast(touchingShadow
           ? 'THE SHADOW CAUGHT YOU · KEEP MOVING'
-          : touchingThermalCrack ? 'THERMAL CRACK BURNS  ·  STEP AWAY' : 'THE HEAT BITES  ·  STEP AWAY');
+          : touchingMovingThermalCrack ? 'MOVING THERMAL CRACK BURNS · MOVE TO A SAFE TILE'
+            : touchingThermalCrack ? 'THERMAL CRACK BURNS  ·  STEP AWAY' : 'THE HEAT BITES  ·  STEP AWAY');
         if (player.health <= 0) finish(false, level === 3 ? 'The shadow caught you. Keep moving and use the warning to stay ahead.' : undefined);
       }
     } else {
