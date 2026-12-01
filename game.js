@@ -1849,7 +1849,7 @@
       const missed = !active && relay.feedbackUntil > nowMs;
       const upcoming = level >= 2 && gamePhase === 'relays' && !active && relays.find(item => !item.synchronized) === relay;
       const beat = getBeatState(nowMs, relay.phaseOffsetMs);
-      const color = missed ? '#ef6659' : relay.accent;
+      const color = missed ? '#ef6659' : active ? '#74d98d' : relay.accent;
       const flash = relay.activatedAt ? Math.max(0, 1 - (nowMs - relay.activatedAt) / 650) : 0;
       const successFlash = level === 2 && active && relay.feedbackUntil > nowMs
         ? (relay.feedbackUntil - nowMs) / 1200
@@ -1883,7 +1883,7 @@
       ctx.fill();
 
       if (successFlash > 0) {
-        ctx.strokeStyle = relay.accent;
+        ctx.strokeStyle = color;
         ctx.globalAlpha = successFlash * .8;
         ctx.lineWidth = 1 + successFlash * 2;
         ctx.beginPath();
