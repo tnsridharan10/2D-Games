@@ -91,6 +91,8 @@ kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border:
 .hud-group strong i { color: #c47b4b; font-style: normal; }
 .level-timer { font-variant-numeric: tabular-nums; }
 .level-timer.urgent { color: #ff7b68; }
+.shadow-status { color: #c9b3ed; white-space: nowrap; }
+.shadow-status.urgent { color: #ff7995; text-shadow: 0 0 8px rgba(255, 75, 120, .72); }
 .hud-sync { min-width: 62px; align-items: flex-start; }
 .sync-meter { width: 48px; display: flex; gap: 3px; }
 .sync-meter span { flex: 1; height: 3px; background: rgba(215, 205, 184, .28); }
@@ -116,8 +118,11 @@ kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border:
 .beat-target-third, .beat-target-two-thirds { display: none; }
 .beat-target-third { top: calc(50% + 10px); left: calc(50% + 15px); background: #ff9258; }
 .beat-target-two-thirds { top: calc(50% + 10px); left: calc(50% - 15px); background: #a7d6a0; }
-.hud.level-two .beat-target-half { display: none; }
-.hud.level-two .beat-target-third, .hud.level-two .beat-target-two-thirds { display: block; }
+.hud.level-two .beat-target-half, .hud.level-three .beat-target-half { display: none; }
+.hud.level-two .beat-target-third, .hud.level-two .beat-target-two-thirds,
+.hud.level-three .beat-target-third, .hud.level-three .beat-target-two-thirds { display: block; }
+.hud.level-three .beat-target-third { background: #c4a4ec; }
+.hud.level-three .beat-target-two-thirds { background: #d8b8ff; }
 .beat-indicator.window-perfect .beat-ring { border-color: #ffd18c; }
 .beat-indicator.window-perfect .beat-caption { color: #ffd18c; }
 .beat-indicator.window-good .beat-ring { border-color: #94cfad; }
@@ -160,6 +165,7 @@ kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border:
   .hud-group strong { font-size: 7px; }
   .level-timer-label { margin-top: 2px; }
   .hud-group strong.level-timer { font-size: 9px; }
+  .shadow-status { font-size: 5px; letter-spacing: .08em; }
   .hud-sync { min-width: 43px; }
   .sync-meter { width: 38px; }
   .health-icons { gap: 3px; font-size: 10px; }

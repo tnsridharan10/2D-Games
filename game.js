@@ -17,6 +17,7 @@
   const collectibleLabel = document.getElementById('collectible-label');
   const scoreValue = document.getElementById('score-value');
   const healthIcons = document.getElementById('health-icons');
+  const shadowStatus = document.getElementById('shadow-status');
   const levelTimerLabel = document.getElementById('level-timer-label');
   const levelTimerValue = document.getElementById('level-timer');
   const toast = document.getElementById('toast');
@@ -124,6 +125,36 @@
     { x: 720, y: 330, label: 'III', phaseOffsetMs: BEAT_INTERVAL_MS * 2 / 3, accent: '#a7d6a0', synchronized: false, feedbackUntil: 0, activatedAt: 0 }
   ];
   const levelTwoExit = { x: 480, y: 56, collider: { x: 450, y: 28, w: 60, h: 62 } };
+  const levelThreeWalls = levelTwoWalls;
+  const levelThreeObstacles = [
+    { x: 78, y: 130, w: 92, h: 88, kind: 'pillar' },
+    { x: 790, y: 130, w: 92, h: 88, kind: 'pillar' },
+    { x: 216, y: 378, w: 78, h: 58, kind: 'table' },
+    { x: 666, y: 378, w: 78, h: 58, kind: 'table' }
+  ];
+  const levelThreeHeatZones = [];
+  const levelThreeSeals = [
+    { x: 230, y: 246, collected: false }, { x: 480, y: 94, collected: false },
+    { x: 736, y: 258, collected: false }, { x: 360, y: 524, collected: false },
+    { x: 600, y: 524, collected: false }
+  ];
+  const levelThreeNodes = [
+    { x: 394, y: 300, label: 'NORTH', accent: '#c4a4ec', speed: 1.42, offset: 0, phaseOffsetMs: 0, markedAngle: null, synchronized: false, feedbackUntil: 0 },
+    { x: 480, y: 300, label: 'CORE', accent: '#a98add', speed: -1.12, offset: 1.1, phaseOffsetMs: BEAT_INTERVAL_MS / 3, markedAngle: null, synchronized: false, feedbackUntil: 0 },
+    { x: 566, y: 300, label: 'SOUTH', accent: '#d8b8ff', speed: .94, offset: 2.2, phaseOffsetMs: BEAT_INTERVAL_MS * 2 / 3, markedAngle: null, synchronized: false, feedbackUntil: 0 }
+  ];
+  const levelThreeRelays = [
+    { x: 240, y: 330, label: 'I', phaseOffsetMs: 0, accent: '#c4a4ec', synchronized: false, feedbackUntil: 0, activatedAt: 0 },
+    { x: 480, y: 366, label: 'II', phaseOffsetMs: BEAT_INTERVAL_MS / 3, accent: '#a98add', synchronized: false, feedbackUntil: 0, activatedAt: 0 },
+    { x: 720, y: 330, label: 'III', phaseOffsetMs: BEAT_INTERVAL_MS * 2 / 3, accent: '#d8b8ff', synchronized: false, feedbackUntil: 0, activatedAt: 0 }
+  ];
+  const levelThreeExit = levelTwoExit;
+  const SHADOW_TUTORIAL_SECONDS = 10;
+  const SHADOW_TRAIL_DELAY_SECONDS = 2.4;
+  const SHADOW_TRAIL_SAMPLE_SECONDS = .1;
+  const SHADOW_FOLLOW_SPEED = 70;
+  const SHADOW_WARNING_DISTANCE = 190;
+  const SHADOW_COLLISION_DISTANCE = 23;
 
   let level = 1;
   let walls = levelOneWalls;
@@ -135,10 +166,14 @@
   let kilnExit = levelOneExit;
 
   const player = { x: 480, y: 336, w: 25, h: 29, speed: 184, health: 3, maxHealth: 3, score: 0, invulnerable: 0, facing: 1, walk: 0 };
+  const shadow = { x: 480, y: 78, facing: 1 };
+  const shadowTrail = [];
   let mode = 'title';
   let lastTime = 0;
   let elapsed = 0;
   let thermalHazardTime = 0;
+  let shadowTime = 0;
+  let shadowLastRecordedAt = 0;
   let toastTimer = 0;
   let damageTimer = 0;
   let audioContext;
@@ -164,7 +199,7 @@
     if (mode !== 'playing') return;
     const pendingRelay = relays.find(relay => !relay.synchronized);
     const nearbyRelay = gamePhase === 'relays'
-      ? level === 2 ? pendingRelay : relays.find(relay => !relay.synchronized && Math.hypot(player.x - relay.x, player.y - relay.y) <= 42)
+      ? level >= 2 ? pendingRelay : relays.find(relay => !relay.synchronized && Math.hypot(player.x - relay.x, player.y - relay.y) <= 42)
       : null;
     const nearbyNode = gamePhase === 'chronograph'
       ? chronographNodes.find(node => !node.synchronized && Math.hypot(player.x - node.x, player.y - node.y) <= 42)
@@ -181,13 +216,13 @@
       : distance <= GOOD_WINDOW_MS ? 'GOOD WINDOW' : 'NEXT BEAT';
     beatCaption.textContent = nearbyRelay
       ? `RELAY ${nearbyRelay.label} · ${timingLabel}`
-      : nearbyNode && level === 2 ? `NODE ${nearbyNode.label} · ${timingLabel}` : timingLabel;
+      : nearbyNode && level >= 2 ? `NODE ${nearbyNode.label} · ${timingLabel}` : timingLabel;
     beatRing.style.transform = `scale(${(1 + targetBeat.pulse * .18).toFixed(3)})`;
     beatRing.style.boxShadow = `0 0 ${8 + targetBeat.pulse * 20}px rgba(221, 145, 75, ${(0.16 + targetBeat.pulse * .56).toFixed(2)})`;
   }
 
   function updateRelayCountdown(nowMs) {
-    if (level !== 2 || mode !== 'playing' || gamePhase !== 'relays') return;
+    if (level < 2 || mode !== 'playing' || gamePhase !== 'relays') return;
     const remainingMs = Math.max(0, relayDeadlineMs - nowMs);
     relayCountdown.textContent = (remainingMs / 1000).toFixed(1);
     relayWindow.classList.toggle('urgent', remainingMs <= 10000);
@@ -207,6 +242,53 @@
     }
   }
 
+  function getShadowTrailPosition(targetTime) {
+    if (!shadowTrail.length) return { x: player.x, y: player.y };
+    if (targetTime <= shadowTrail[0].time) return shadowTrail[0];
+    for (let index = 1; index < shadowTrail.length; index += 1) {
+      const after = shadowTrail[index];
+      if (targetTime > after.time) continue;
+      const before = shadowTrail[index - 1];
+      const span = after.time - before.time;
+      const amount = span === 0 ? 1 : (targetTime - before.time) / span;
+      return {
+        x: before.x + (after.x - before.x) * amount,
+        y: before.y + (after.y - before.y) * amount
+      };
+    }
+    return shadowTrail[shadowTrail.length - 1];
+  }
+
+  function updateShadow(dt) {
+    if (level !== 3) return;
+    shadowTime += dt;
+    if (shadowTime - shadowLastRecordedAt >= SHADOW_TRAIL_SAMPLE_SECONDS) {
+      shadowLastRecordedAt = shadowTime;
+      shadowTrail.push({ time: shadowTime, x: player.x, y: player.y });
+      while (shadowTrail.length > 2 && shadowTrail[1].time < shadowTime - SHADOW_TRAIL_DELAY_SECONDS - 1) {
+        shadowTrail.shift();
+      }
+    }
+
+    const target = getShadowTrailPosition(Math.max(0, shadowTime - SHADOW_TRAIL_DELAY_SECONDS));
+    const dx = target.x - shadow.x;
+    const dy = target.y - shadow.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance > 1) {
+      const step = Math.min(distance, SHADOW_FOLLOW_SPEED * dt);
+      shadow.x += dx / distance * step;
+      shadow.y += dy / distance * step;
+      if (Math.abs(dx) > 1) shadow.facing = Math.sign(dx);
+    }
+
+    const shadowDistance = Math.hypot(player.x - shadow.x, player.y - shadow.y);
+    const safeSeconds = Math.max(0, Math.ceil(SHADOW_TUTORIAL_SECONDS - shadowTime));
+    shadowStatus.textContent = shadowTime < SHADOW_TUTORIAL_SECONDS
+      ? `SHADOW TUTORIAL · ${safeSeconds}s SAFE`
+      : shadowDistance <= SHADOW_WARNING_DISTANCE ? 'WARNING · SHADOW NEAR' : 'SHADOW TRACKING';
+    shadowStatus.classList.toggle('urgent', shadowTime >= SHADOW_TUTORIAL_SECONDS && shadowDistance <= SHADOW_WARNING_DISTANCE);
+  }
+
   function roundedRect(x, y, w, h, radius, fill, stroke) {
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, radius);
@@ -217,6 +299,10 @@
   function drawBackground() {
     if (level === 2) {
       drawBurningPassageBackground();
+      return;
+    }
+    if (level === 3) {
+      drawShadowChamberBackground();
       return;
     }
     const floor = ctx.createLinearGradient(0, 30, 0, H);
@@ -317,7 +403,51 @@
     ctx.textAlign = 'center';
     ctx.font = '9px "DM Mono", monospace';
     ctx.fillStyle = 'rgba(255, 214, 157, .7)';
-    ctx.fillText('THE BURNING PASSAGE', 480, 61);
+    ctx.fillText('THE BURNING PASSAGE', 480, 105);
+  }
+
+  function drawShadowChamberBackground() {
+    const floor = ctx.createLinearGradient(0, 30, 0, H);
+    floor.addColorStop(0, '#302d3b');
+    floor.addColorStop(.52, '#211f2d');
+    floor.addColorStop(1, '#171721');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, 0, W, H);
+
+    for (let row = 0; row < 17; row += 1) {
+      const y = 35 + row * 33;
+      const offset = row % 2 ? 31 : 0;
+      for (let col = -1; col < 16; col += 1) {
+        const x = col * 66 + offset;
+        ctx.fillStyle = (row + col) % 3 === 0 ? 'rgba(190, 163, 232, .055)' : 'rgba(5, 5, 11, .17)';
+        ctx.fillRect(x, y, 64, 31);
+        ctx.strokeStyle = 'rgba(8, 8, 16, .45)';
+        ctx.strokeRect(x, y, 64, 31);
+      }
+    }
+
+    ctx.fillStyle = '#171620';
+    ctx.fillRect(0, 0, 450, 38);
+    ctx.fillRect(510, 0, W - 510, 38);
+    ctx.fillRect(0, H - 34, W, 34);
+    ctx.fillRect(0, 0, 34, H);
+    ctx.fillRect(W - 34, 0, 34, H);
+    ctx.strokeStyle = '#75628f';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(17, 17, W - 34, H - 34);
+    ctx.strokeStyle = 'rgba(180, 155, 221, .28)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(36, 40, W - 72, H - 80);
+
+    const mist = ctx.createRadialGradient(480, 320, 30, 480, 320, 390);
+    mist.addColorStop(0, 'rgba(93, 72, 131, .13)');
+    mist.addColorStop(1, 'rgba(15, 14, 23, 0)');
+    ctx.fillStyle = mist;
+    ctx.fillRect(34, 38, W - 68, H - 72);
+    ctx.textAlign = 'center';
+    ctx.font = '9px "DM Mono", monospace';
+    ctx.fillStyle = 'rgba(210, 192, 239, .72)';
+    ctx.fillText('THE SHADOW CHAMBER', 480, 105);
   }
 
   function drawWallOrnaments() {
@@ -534,7 +664,7 @@
     relays.forEach(relay => {
       const active = relay.synchronized;
       const missed = !active && relay.feedbackUntil > nowMs;
-      const upcoming = level === 2 && gamePhase === 'relays' && !active && relays.find(item => !item.synchronized) === relay;
+      const upcoming = level >= 2 && gamePhase === 'relays' && !active && relays.find(item => !item.synchronized) === relay;
       const beat = getBeatState(nowMs, relay.phaseOffsetMs);
       const color = missed ? '#ef6659' : relay.accent;
       const flash = relay.activatedAt ? Math.max(0, 1 - (nowMs - relay.activatedAt) / 650) : 0;
@@ -602,35 +732,40 @@
 
   function drawKilnExit(nowMs) {
     const glow = exitUnlocked ? .45 + Math.sin(nowMs / 130) * .12 : .12;
+    const north = kilnExit.y < H / 2;
+    const x = kilnExit.x;
+    const gateX = x - 36;
+    const gateY = north ? 28 : H - 89;
+    const insideY = gateY + 5;
     ctx.save();
     ctx.fillStyle = '#171815';
-    ctx.fillRect(444, 511, 72, 62);
+    ctx.fillRect(gateX, gateY, 72, 62);
     ctx.strokeStyle = exitUnlocked ? `rgba(131, 189, 164, ${glow + .4})` : '#82735d';
     ctx.lineWidth = 5;
-    ctx.strokeRect(442, 508, 76, 67);
+    ctx.strokeRect(gateX - 2, gateY - 3, 76, 67);
     ctx.fillStyle = exitUnlocked ? 'rgba(73, 139, 113, .22)' : 'rgba(9, 10, 9, .88)';
-    ctx.fillRect(450, 516, 60, 56);
+    ctx.fillRect(x - 30, insideY, 60, 56);
     if (exitUnlocked) {
       ctx.fillStyle = `rgba(130, 212, 171, ${glow})`;
-      ctx.fillRect(452, 518, 56, 50);
+      ctx.fillRect(x - 28, insideY + 2, 56, 50);
       ctx.fillStyle = 'rgba(220, 247, 215, .72)';
-      ctx.fillRect(478, 522, 4, 42);
+      ctx.fillRect(x - 2, insideY + 6, 4, 42);
     } else {
       ctx.strokeStyle = '#ae7651';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(464, 518);
-      ctx.lineTo(464, 570);
-      ctx.moveTo(480, 518);
-      ctx.lineTo(480, 570);
-      ctx.moveTo(496, 518);
-      ctx.lineTo(496, 570);
+      ctx.moveTo(x - 16, insideY + 2);
+      ctx.lineTo(x - 16, insideY + 54);
+      ctx.moveTo(x, insideY + 2);
+      ctx.lineTo(x, insideY + 54);
+      ctx.moveTo(x + 16, insideY + 2);
+      ctx.lineTo(x + 16, insideY + 54);
       ctx.stroke();
     }
     ctx.textAlign = 'center';
     ctx.font = '8px "DM Mono", monospace';
     ctx.fillStyle = exitUnlocked ? '#bde3c4' : '#c1a17a';
-    ctx.fillText(exitUnlocked ? 'KILN EXIT · OPEN' : 'KILN EXIT · SEALED', 480, 499);
+    ctx.fillText(exitUnlocked ? 'KILN EXIT · OPEN' : 'KILN EXIT · SEALED', x, north ? gateY + 78 : gateY - 12);
     ctx.restore();
   }
 
@@ -642,7 +777,7 @@
       ctx.font = '9px "DM Mono", monospace';
       ctx.fillStyle = '#d9f0cf';
       ctx.textAlign = 'center';
-      ctx.fillText('KILN EXIT · PASSAGE OPEN', kilnExit.x, kilnExit.y + (level === 2 ? 55 : -43));
+      ctx.fillText('KILN EXIT · PASSAGE OPEN', kilnExit.x, kilnExit.y + (level >= 2 ? 55 : -43));
       ctx.restore();
       return;
     }
@@ -652,7 +787,7 @@
         .sort((left, right) => Math.hypot(player.x - left.x, player.y - left.y) - Math.hypot(player.x - right.x, player.y - right.y))[0];
       if (nearbyRelay) {
         const nextRelay = relays.find(relay => !relay.synchronized);
-        const isNextRelay = level !== 2 || nearbyRelay === nextRelay;
+        const isNextRelay = level < 2 || nearbyRelay === nextRelay;
         const prompt = isNextRelay
           ? `E  TUNE RELAY ${nearbyRelay.label}`
           : `RELAY ${nearbyRelay.label} · WAIT FOR ${nextRelay.label}`;
@@ -715,7 +850,7 @@
   function interactWithChronograph() {
     const nowMs = performance.now();
     if (gamePhase === 'seals') {
-      showToast('GATHER ALL FIVE KILN SEALS FIRST');
+      showToast(level >= 2 ? 'GATHER ALL FIVE KILN EMBERS FIRST' : 'GATHER ALL FIVE KILN SEALS FIRST');
       return;
     }
 
@@ -724,9 +859,9 @@
         const distance = Math.hypot(player.x - relay.x, player.y - relay.y);
         return !nearest || distance < nearest.distance ? { relay, distance } : nearest;
       }, null);
-      const relay = level === 2 ? relays.find(item => !item.synchronized) : nearestRelay?.relay;
+      const relay = level >= 2 ? relays.find(item => !item.synchronized) : nearestRelay?.relay;
       if (!relay) return;
-      if (level === 2 && nearestRelay && nearestRelay.distance <= 42 && nearestRelay.relay !== relay) {
+      if (level >= 2 && nearestRelay && nearestRelay.distance <= 42 && nearestRelay.relay !== relay) {
         showToast(`RELAY ${nearestRelay.relay.label} IS AHEAD · TUNE RELAY ${relay.label} FIRST`);
         return;
       }
@@ -761,7 +896,7 @@
     }
 
     if (gamePhase === 'exit') {
-      showToast('THE KILN EXIT IS OPEN · HEAD SOUTH');
+      showToast(`THE KILN EXIT IS OPEN · HEAD ${level >= 2 ? 'NORTH' : 'SOUTH'}`);
       return;
     }
 
@@ -798,9 +933,9 @@
     updateHud();
     if (chronographNodes.every(node => node.synchronized)) {
       gamePhase = 'relays';
-      relayDeadlineMs = level === 2 ? nowMs + LEVEL_TWO_RELAY_WINDOW_MS : 0;
+      relayDeadlineMs = level >= 2 ? nowMs + LEVEL_TWO_RELAY_WINDOW_MS : 0;
       updateHud();
-      showToast('CHRONOGRAPH LOCKED · TUNE BOTH STAGGERED RELAYS');
+      showToast(`CHRONOGRAPH LOCKED · TUNE ${relays.length} STAGGERED RELAYS`);
     } else {
       showToast(`${grade} · ${nearestNode.label} NODE SYNCED`);
     }
@@ -907,8 +1042,10 @@
       else if (item.kind === 'pillar') drawPillar(item);
       else drawPot(item.x + item.w / 2, item.y + item.h, item.w > 50 ? .92 : .66, index % 2 ? '#a45e40' : '#b57648');
     });
-    drawFloorBrazier(480, 80);
-    drawFloorBrazier(480, 526);
+    if (level !== 3) {
+      drawFloorBrazier(480, 80);
+      drawFloorBrazier(480, 526);
+    }
   }
 
   function drawFloorBrazier(x, y) {
@@ -935,6 +1072,71 @@
     ctx.fillStyle = '#efb96b'; ctx.fillRect(-7, -7, 14, 14);
     ctx.fillStyle = '#75422c'; ctx.fillRect(-3, -3, 6, 6);
     ctx.restore();
+  }
+
+  function drawShadow(nowMs) {
+    if (level !== 3) return;
+    const tutorial = shadowTime < SHADOW_TUTORIAL_SECONDS;
+    const pulse = .5 + Math.sin(nowMs / 170) * .5;
+    const shadowDistance = Math.hypot(player.x - shadow.x, player.y - shadow.y);
+    const approaching = shadowDistance <= SHADOW_WARNING_DISTANCE;
+    const color = tutorial ? '#b79ae8' : '#f05b83';
+
+    ctx.save();
+    const trailStart = Math.max(0, shadowTrail.length - 24);
+    for (let index = trailStart; index < shadowTrail.length; index += 3) {
+      const position = shadowTrail[index];
+      ctx.globalAlpha = .05 + (index - trailStart) / Math.max(1, shadowTrail.length - trailStart) * .12;
+      ctx.fillStyle = '#bda2ed';
+      ctx.beginPath();
+      ctx.arc(position.x, position.y, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.translate(shadow.x, shadow.y);
+    ctx.scale(shadow.facing, 1);
+    ctx.globalAlpha = tutorial ? .62 : .9;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 17 + pulse * 10;
+    ctx.fillStyle = 'rgba(13, 10, 23, .95)';
+    ctx.beginPath();
+    ctx.moveTo(-14, 14);
+    ctx.quadraticCurveTo(-17, 0, -10, -12);
+    ctx.lineTo(-7, -25);
+    ctx.lineTo(0, -18);
+    ctx.lineTo(8, -29);
+    ctx.lineTo(12, -12);
+    ctx.quadraticCurveTo(19, 3, 13, 14);
+    ctx.quadraticCurveTo(7, 23, 3, 31);
+    ctx.lineTo(-4, 25);
+    ctx.lineTo(-10, 32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = tutorial ? 'rgba(190, 163, 240, .7)' : 'rgba(255, 91, 135, .8)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.shadowBlur = 7 + pulse * 5;
+    ctx.fillStyle = tutorial ? '#d2bdff' : '#ff809e';
+    ctx.fillRect(-7, -9, 4, 2);
+    ctx.fillRect(4, -9, 4, 2);
+    ctx.restore();
+
+    if (approaching) {
+      ctx.save();
+      ctx.globalAlpha = .38 + pulse * .45;
+      ctx.strokeStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 14 + pulse * 14;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(player.x, player.y - 7, 25 + pulse * 8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.font = '8px "DM Mono", monospace';
+      ctx.fillStyle = tutorial ? '#d6c3ff' : '#ff9bb1';
+      ctx.fillText(tutorial ? 'SHADOW OBSERVING' : 'SHADOW NEAR', player.x, player.y - 46 - pulse * 3);
+      ctx.restore();
+    }
   }
 
   function drawPlayer() {
@@ -976,6 +1178,7 @@
     drawRelays(nowMs);
     drawKilnExit(nowMs);
     seals.forEach(drawSeal);
+    drawShadow(nowMs);
     drawPlayer();
     drawInteractionPrompt(nowMs);
     if (mode === 'title' || mode === 'instructions') {
@@ -1009,16 +1212,18 @@
     scoreTotal.textContent = String(seals.length).padStart(2, '0');
     syncTotal.textContent = String(chronographNodes.length);
     relayTotal.textContent = String(relays.length);
-    const levelName = level === 2 ? 'THE BURNING PASSAGE' : 'THE FIRST FIRING';
+    const levelName = level === 3 ? 'THE SHADOW CHAMBER' : level === 2 ? 'THE BURNING PASSAGE' : 'THE FIRST FIRING';
+    const chapterRoman = level === 3 ? 'III' : level === 2 ? 'II' : 'I';
     chapterNumber.textContent = String(level).padStart(2, '0');
     chapterName.textContent = levelName;
-    chapterLabel.innerHTML = `<span class="live-dot"></span> CHAPTER ${level === 2 ? 'II' : 'I'} <b>/</b> ${levelName}`;
-    roomCaption.textContent = level === 2 ? 'THE BURNING PASSAGE' : 'THE SUNKEN WORKS';
-    controlsCaption.innerHTML = level === 2
+    chapterLabel.innerHTML = `<span class="live-dot"></span> CHAPTER ${chapterRoman} <b>/</b> ${levelName}`;
+    roomCaption.textContent = levelName;
+    controlsCaption.innerHTML = level >= 2
       ? 'WASD / ARROWS MOVE <b>·</b> E SYNC THREE HANDS &amp; TUNE RELAYS'
       : 'WASD / ARROWS MOVE <b>·</b> E SYNC BOTH NODES ON BEAT';
     hud.classList.toggle('level-two', level === 2);
-    const relayChallengeActive = level === 2 && gamePhase === 'relays';
+    hud.classList.toggle('level-three', level === 3);
+    const relayChallengeActive = level >= 2 && gamePhase === 'relays';
     relayWindow.hidden = !relayChallengeActive;
     relaySequence.hidden = !relayChallengeActive;
     const nextRelayIndex = relays.findIndex(relay => !relay.synchronized);
@@ -1026,7 +1231,7 @@
       step.classList.toggle('complete', relays[index]?.synchronized === true);
       step.classList.toggle('next', relayChallengeActive && index === nextRelayIndex);
     });
-    collectibleLabel.textContent = level === 2 ? 'KILN EMBERS' : 'KILN SEALS';
+    collectibleLabel.textContent = level >= 2 ? 'KILN EMBERS' : 'KILN SEALS';
     healthIcons.innerHTML = `${'<span>◆</span>'.repeat(player.health)}${'<span class="lost-heart">◇</span>'.repeat(player.maxHealth - player.health)}`;
     healthIcons.setAttribute('aria-label', `${player.health} of ${player.maxHealth} health remaining`);
     const synchronizedCount = chronographNodes.filter(node => node.synchronized).length;
@@ -1049,24 +1254,25 @@
     relayMeter.setAttribute('aria-label', `${relayCount} of ${relays.length} relays synchronized`);
     levelTimerLabel.hidden = level !== 2;
     levelTimerValue.hidden = level !== 2;
+    shadowStatus.hidden = level !== 3;
   }
 
   function finish(won, reason = '') {
     mode = won ? 'won' : 'lost';
     hud.hidden = true;
     const levelComplete = won && level === 1;
-    const completionTitle = level === 2 ? 'Passage<br><em>conquered.</em>' : 'The kiln<br><em>remembers.</em>';
-    document.getElementById('result-kicker').textContent = won && level === 2 ? 'LEVEL 02 VICTORY' : won ? `LEVEL ${level} COMPLETE` : 'THE EMBERS FADE';
+    const completionTitle = level === 3 ? 'Shadow Chamber<br><em>survived.</em>' : level === 2 ? 'Passage<br><em>conquered.</em>' : 'The kiln<br><em>remembers.</em>';
+    document.getElementById('result-kicker').textContent = won && level >= 2 ? `LEVEL 0${level} VICTORY` : won ? `LEVEL ${level} COMPLETE` : 'THE EMBERS FADE';
     document.getElementById('result-title').innerHTML = won ? completionTitle : 'Ashes<br><em>and echoes.</em>';
     document.getElementById('result-copy').textContent = won
-      ? level === 2 ? 'All three relays are aligned. You escaped the Burning Passage and opened the way to the next chapter.' : 'Both staggered relays are in phase. The south kiln gate stands open.'
+      ? level === 3 ? 'The shadow has fallen silent. All three relays are aligned and the chamber is yours.' : level === 2 ? 'All three relays are aligned. You escaped the Burning Passage and opened the way to the next chapter.' : 'Both staggered relays are in phase. The south kiln gate stands open.'
       : reason || 'The furnace heat was too much. The chamber will wait for you.';
     document.getElementById('restart-button').hidden = levelComplete;
     document.getElementById('restart-button').innerHTML = `<span aria-hidden="true">↻</span> ${won ? 'Replay Level ' + level : 'Try Again'}`;
     document.getElementById('continue-button').hidden = !(won && level === 1);
     document.getElementById('continue-level3-button').hidden = !(won && level === 2);
     document.getElementById('title-button').hidden = levelComplete;
-    document.getElementById('result-foot-label').textContent = won ? `LEVEL ${level} COMPLETE` : 'THE CHAMBER WILL WAIT';
+    document.getElementById('result-foot-label').textContent = won ? `LEVEL 0${level} COMPLETE` : 'THE CHAMBER WILL WAIT';
     resultScreen.hidden = false;
   }
 
@@ -1080,6 +1286,14 @@
       chronographNodes = levelTwoNodes;
       relays = levelTwoRelays;
       kilnExit = levelTwoExit;
+    } else if (level === 3) {
+      walls = levelThreeWalls;
+      obstacles = levelThreeObstacles;
+      heatZones = levelThreeHeatZones;
+      seals = levelThreeSeals;
+      chronographNodes = levelThreeNodes;
+      relays = levelThreeRelays;
+      kilnExit = levelThreeExit;
     } else {
       walls = levelOneWalls;
       obstacles = levelOneObstacles;
@@ -1097,7 +1311,7 @@
   }
 
   function resetGame() {
-    player.x = 480; player.y = level === 2 ? 540 : 336; player.maxHealth = level === 2 ? 5 : 3; player.health = player.maxHealth; player.score = 0; player.invulnerable = 0; player.walk = 0;
+    player.x = 480; player.y = level >= 2 ? 540 : 336; player.maxHealth = level >= 2 ? 5 : 3; player.health = player.maxHealth; player.score = 0; player.invulnerable = 0; player.walk = 0;
     seals.forEach(seal => { seal.collected = false; });
     chronographNodes.forEach(node => {
       node.markedAngle = null;
@@ -1115,6 +1329,12 @@
     levelDeadlineMs = 0;
     damageTimer = 0;
     thermalHazardTime = 0;
+    shadowTime = 0;
+    shadowLastRecordedAt = 0;
+    shadow.x = 480;
+    shadow.y = 78;
+    shadowTrail.length = 0;
+    if (level === 3) shadowTrail.push({ time: 0, x: player.x, y: player.y });
     keys.clear();
     updateHud();
   }
@@ -1134,7 +1354,9 @@
     document.getElementById('continue-level3-button').hidden = true;
     document.getElementById('restart-button').hidden = false;
     document.getElementById('title-button').hidden = false;
-    showToast(level === 2 ? 'FIND FIVE EMBERS · SYNC THREE CHRONOGRAPH HANDS' : 'FIND THE FIVE KILN SEALS');
+    showToast(level === 3
+      ? 'SHADOW TUTORIAL · SAFE FOR 10 SECONDS · KEEP MOVING'
+      : level === 2 ? 'FIND FIVE EMBERS · SYNC THREE CHRONOGRAPH HANDS' : 'FIND THE FIVE KILN SEALS');
   }
 
   function showLevelTwoIntro() {
@@ -1142,6 +1364,7 @@
     startScreen.hidden = true;
     instructionsScreen.hidden = true;
     resultScreen.hidden = true;
+    levelThreeScreen.hidden = true;
     nextChapterScreen.hidden = false;
     hud.hidden = true;
     mode = 'chapter2';
@@ -1179,15 +1402,16 @@
     if (!blocked(player.x, nextY)) player.y = nextY;
 
     const box = { x: player.x - player.w / 2, y: player.y - player.h / 2, w: player.w, h: player.h };
+    updateShadow(dt);
     seals.forEach(seal => {
       if (!seal.collected && Math.hypot(player.x - seal.x, player.y - seal.y) < 23) {
         seal.collected = true;
         player.score += 100;
         updateHud();
-        showToast(`${level === 2 ? 'KILN EMBER' : 'KILN SEAL'} RECOVERED  ·  ${player.score / 100} / ${seals.length}`);
+        showToast(`${level >= 2 ? 'KILN EMBER' : 'KILN SEAL'} RECOVERED  ·  ${player.score / 100} / ${seals.length}`);
         if (seals.every(item => item.collected)) {
           gamePhase = 'chronograph';
-          showToast(level === 2 ? 'EMBER CIRCUIT COMPLETE · SYNC THREE STAGGERED HANDS' : 'SEALS COMPLETE · SYNC BOTH CHRONOGRAPH DIALS');
+          showToast(level >= 2 ? 'EMBER CIRCUIT COMPLETE · SYNC THREE STAGGERED HANDS' : 'SEALS COMPLETE · SYNC BOTH CHRONOGRAPH DIALS');
         }
       }
     });
@@ -1195,7 +1419,10 @@
     const touchingThermalCrack = level === 2 && levelTwoThermalCracks.some(crack =>
       getThermalCrackPhase(crack) === 'active' && overlaps(box, crack)
     );
-    const inHeat = heatZones.some(zone => overlaps(box, zone)) || touchingThermalCrack;
+    const touchingShadow = level === 3
+      && shadowTime >= SHADOW_TUTORIAL_SECONDS
+      && Math.hypot(player.x - shadow.x, player.y - shadow.y) <= SHADOW_COLLISION_DISTANCE;
+    const inHeat = heatZones.some(zone => overlaps(box, zone)) || touchingThermalCrack || touchingShadow;
     if (player.invulnerable > 0) player.invulnerable = Math.max(0, player.invulnerable - dt);
     if (inHeat && player.invulnerable <= 0) {
       damageTimer += dt;
@@ -1204,8 +1431,10 @@
         player.health -= 1;
         player.invulnerable = 1.1;
         updateHud();
-        showToast(touchingThermalCrack ? 'THERMAL CRACK BURNS  ·  STEP AWAY' : 'THE HEAT BITES  ·  STEP AWAY');
-        if (player.health <= 0) finish(false);
+        showToast(touchingShadow
+          ? 'THE SHADOW CAUGHT YOU · KEEP MOVING'
+          : touchingThermalCrack ? 'THERMAL CRACK BURNS  ·  STEP AWAY' : 'THE HEAT BITES  ·  STEP AWAY');
+        if (player.health <= 0) finish(false, level === 3 ? 'The shadow caught you. Keep moving and use the warning to stay ahead.' : undefined);
       }
     } else {
       damageTimer = 0;
@@ -1260,6 +1489,10 @@
   });
   document.getElementById('level3-title-button').addEventListener('click', returnToTitle);
   document.getElementById('start-level2-button').addEventListener('click', startGame);
+  document.getElementById('start-level3-button').addEventListener('click', () => {
+    configureLevel(3);
+    startGame();
+  });
   document.getElementById('return-to-title-button').addEventListener('click', () => {
     returnToTitle();
   });
