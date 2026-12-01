@@ -150,9 +150,8 @@
   ];
   const levelThreeExit = levelTwoExit;
   const SHADOW_TUTORIAL_SECONDS = 10;
-  const SHADOW_TRAIL_DELAY_SECONDS = 2.4;
-  const SHADOW_TRAIL_SAMPLE_SECONDS = .1;
-  const SHADOW_FOLLOW_SPEED = 70;
+  const SHADOW_TRAIL_DELAY_SECONDS = 3;
+  const SHADOW_TRAIL_VISUAL_SECONDS = 1.2;
   const SHADOW_WARNING_DISTANCE = 190;
   const SHADOW_COLLISION_DISTANCE = 23;
 
@@ -173,7 +172,6 @@
   let elapsed = 0;
   let thermalHazardTime = 0;
   let shadowTime = 0;
-  let shadowLastRecordedAt = 0;
   let toastTimer = 0;
   let damageTimer = 0;
   let audioContext;
@@ -262,24 +260,17 @@
   function updateShadow(dt) {
     if (level !== 3) return;
     shadowTime += dt;
-    if (shadowTime - shadowLastRecordedAt >= SHADOW_TRAIL_SAMPLE_SECONDS) {
-      shadowLastRecordedAt = shadowTime;
-      shadowTrail.push({ time: shadowTime, x: player.x, y: player.y });
-      while (shadowTrail.length > 2 && shadowTrail[1].time < shadowTime - SHADOW_TRAIL_DELAY_SECONDS - 1) {
-        shadowTrail.shift();
-      }
+    shadowTrail.push({ time: shadowTime, x: player.x, y: player.y });
+    const oldestTrailTime = shadowTime - SHADOW_TRAIL_DELAY_SECONDS - SHADOW_TRAIL_VISUAL_SECONDS;
+    while (shadowTrail.length > 2 && shadowTrail[1].time < oldestTrailTime) {
+      shadowTrail.shift();
     }
 
-    const target = getShadowTrailPosition(Math.max(0, shadowTime - SHADOW_TRAIL_DELAY_SECONDS));
-    const dx = target.x - shadow.x;
-    const dy = target.y - shadow.y;
-    const distance = Math.hypot(dx, dy);
-    if (distance > 1) {
-      const step = Math.min(distance, SHADOW_FOLLOW_SPEED * dt);
-      shadow.x += dx / distance * step;
-      shadow.y += dy / distance * step;
-      if (Math.abs(dx) > 1) shadow.facing = Math.sign(dx);
-    }
+    const delayedPosition = getShadowTrailPosition(shadowTime - SHADOW_TRAIL_DELAY_SECONDS);
+    const previousX = shadow.x;
+    shadow.x = Math.max(28 + player.w / 2, Math.min(W - 28 - player.w / 2, delayedPosition.x));
+    shadow.y = Math.max(34 + player.h / 2, Math.min(H - 28 - player.h / 2, delayedPosition.y));
+    if (Math.abs(shadow.x - previousX) > .01) shadow.facing = Math.sign(shadow.x - previousX);
 
     const shadowDistance = Math.hypot(player.x - shadow.x, player.y - shadow.y);
     const safeSeconds = Math.max(0, Math.ceil(SHADOW_TUTORIAL_SECONDS - shadowTime));
@@ -1083,13 +1074,13 @@
     const color = tutorial ? '#b79ae8' : '#f05b83';
 
     ctx.save();
-    const trailStart = Math.max(0, shadowTrail.length - 24);
-    for (let index = trailStart; index < shadowTrail.length; index += 3) {
-      const position = shadowTrail[index];
-      ctx.globalAlpha = .05 + (index - trailStart) / Math.max(1, shadowTrail.length - trailStart) * .12;
+    const delayedTime = shadowTime - SHADOW_TRAIL_DELAY_SECONDS;
+    for (let age = SHADOW_TRAIL_VISUAL_SECONDS; age > 0; age -= .15) {
+      const position = getShadowTrailPosition(delayedTime - age);
+      ctx.globalAlpha = .04 + (SHADOW_TRAIL_VISUAL_SECONDS - age) / SHADOW_TRAIL_VISUAL_SECONDS * .13;
       ctx.fillStyle = '#bda2ed';
       ctx.beginPath();
-      ctx.arc(position.x, position.y, 2.5, 0, Math.PI * 2);
+      ctx.arc(position.x, position.y, 2 + (SHADOW_TRAIL_VISUAL_SECONDS - age) * 1.2, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -1330,11 +1321,14 @@
     damageTimer = 0;
     thermalHazardTime = 0;
     shadowTime = 0;
-    shadowLastRecordedAt = 0;
-    shadow.x = 480;
-    shadow.y = 78;
+    shadow.x = player.x;
+    shadow.y = player.y;
+    shadow.facing = 1;
     shadowTrail.length = 0;
-    if (level === 3) shadowTrail.push({ time: 0, x: player.x, y: player.y });
+    if (level === 3) {
+      shadowTrail.push({ time: -SHADOW_TRAIL_DELAY_SECONDS, x: player.x, y: player.y });
+      shadowTrail.push({ time: 0, x: player.x, y: player.y });
+    }
     keys.clear();
     updateHud();
   }
