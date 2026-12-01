@@ -37,6 +37,10 @@
     { x: 729, y: 290, collected: false }, { x: 353, y: 475, collected: false },
     { x: 607, y: 475, collected: false }
   ];
+  const chronographNodes = [
+    { x: 420, y: 336, label: 'LEFT', accent: '#e98b50', speed: 1.25, offset: 0, markedAngle: null },
+    { x: 540, y: 336, label: 'RIGHT', accent: '#83bda4', speed: -0.92, offset: 1.2, markedAngle: null }
+  ];
 
   const player = { x: 480, y: 336, w: 25, h: 29, speed: 184, health: 3, score: 0, invulnerable: 0, facing: 1, walk: 0 };
   let mode = 'title';
@@ -44,6 +48,7 @@
   let elapsed = 0;
   let toastTimer = 0;
   let damageTimer = 0;
+  let audioContext;
 
   function roundedRect(x, y, w, h, radius, fill, stroke) {
     ctx.beginPath();
@@ -132,6 +137,176 @@
     ctx.textAlign = 'center';
     ctx.fillText('✦', 480, 343);
     ctx.restore();
+  }
+
+  function drawChronograph() {
+    const centerX = 480;
+    const centerY = 336;
+    ctx.save();
+
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = 'rgba(24, 24, 21, .82)';
+    ctx.beginPath();
+    ctx.moveTo(420, centerY);
+    ctx.lineTo(centerX, centerY);
+    ctx.lineTo(540, centerY);
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(198, 155, 94, .72)';
+    ctx.beginPath();
+    ctx.moveTo(443, centerY);
+    ctx.lineTo(centerX, centerY);
+    ctx.lineTo(517, centerY);
+    ctx.stroke();
+
+    for (const x of [454, 506]) {
+      ctx.fillStyle = '#9b7952';
+      ctx.beginPath();
+      ctx.arc(x, centerY, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.translate(centerX, centerY);
+    ctx.rotate(elapsed * .34);
+    ctx.strokeStyle = 'rgba(199, 157, 97, .72)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 13, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let tooth = 0; tooth < 8; tooth += 1) {
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#ad8a5c';
+      ctx.fillRect(-2, -18, 4, 5);
+    }
+    ctx.fillStyle = '#302e28';
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e4b46e';
+    ctx.beginPath();
+    ctx.arc(0, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    chronographNodes.forEach((node, index) => {
+      const active = node.markedAngle !== null;
+      const angle = active ? node.markedAngle : elapsed * node.speed + node.offset;
+      const glow = ctx.createRadialGradient(node.x, node.y, 3, node.x, node.y, active ? 45 : 35);
+      glow.addColorStop(0, active ? `${node.accent}88` : `${node.accent}48`);
+      glow.addColorStop(1, `${node.accent}00`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, 45, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#25241f';
+      ctx.strokeStyle = '#a48a65';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = active ? node.accent : 'rgba(216, 194, 155, .58)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, 19, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let tick = 0; tick < 8; tick += 1) {
+        const tickAngle = tick * Math.PI / 4;
+        const inner = tick % 2 === 0 ? 15 : 17;
+        ctx.strokeStyle = 'rgba(225, 203, 164, .72)';
+        ctx.beginPath();
+        ctx.moveTo(node.x + Math.cos(tickAngle) * inner, node.y + Math.sin(tickAngle) * inner);
+        ctx.lineTo(node.x + Math.cos(tickAngle) * 19, node.y + Math.sin(tickAngle) * 19);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = active ? node.accent : '#ead3a6';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(node.x, node.y);
+      ctx.lineTo(node.x + Math.cos(angle) * 14, node.y + Math.sin(angle) * 14);
+      ctx.stroke();
+      ctx.fillStyle = active ? node.accent : '#f0d7a4';
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, active ? 4 : 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.textAlign = 'center';
+      ctx.font = '7px "DM Mono", monospace';
+      ctx.fillStyle = '#ded0b5';
+      ctx.fillText(`${index + 1} · ${node.label}`, node.x, node.y + 37);
+      ctx.fillStyle = active ? node.accent : 'rgba(215, 205, 184, .72)';
+      ctx.fillText(active ? 'LAP HELD' : 'IN MOTION', node.x, node.y + 47);
+    });
+  }
+
+  function drawInteractionPrompt() {
+    if (mode !== 'playing') return;
+    const nearby = chronographNodes.find(node => Math.hypot(player.x - node.x, player.y - node.y) <= 42);
+    if (!nearby) return;
+    const message = nearby.markedAngle === null ? `E  MARK ${nearby.label} LAP` : `E  RELEASE ${nearby.label} LAP`;
+    ctx.save();
+    ctx.font = '9px "DM Mono", monospace';
+    const width = ctx.measureText(message).width + 18;
+    const x = Math.max(12, Math.min(W - width - 12, player.x - width / 2));
+    const y = Math.max(48, player.y - 49);
+    roundedRect(x, y, width, 22, 3, 'rgba(25, 23, 19, .94)', 'rgba(229, 177, 112, .65)');
+    ctx.fillStyle = '#f1d4a9';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(message, x + width / 2, y + 11);
+    ctx.restore();
+  }
+
+  function playNodeTone(marked) {
+    const AudioContextType = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextType) return;
+    try {
+      audioContext ??= new AudioContextType();
+      if (audioContext.state === 'suspended') audioContext.resume();
+      const oscillator = audioContext.createOscillator();
+      const volume = audioContext.createGain();
+      const now = audioContext.currentTime;
+      oscillator.type = 'triangle';
+      oscillator.frequency.setValueAtTime(marked ? 660 : 440, now);
+      volume.gain.setValueAtTime(0.0001, now);
+      volume.gain.exponentialRampToValueAtTime(0.065, now + 0.015);
+      volume.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+      oscillator.connect(volume);
+      volume.connect(audioContext.destination);
+      oscillator.start(now);
+      oscillator.stop(now + 0.25);
+    } catch (error) {
+      audioContext = undefined;
+    }
+  }
+
+  function interactWithChronograph() {
+    let nearestNode;
+    let nearestDistance = Infinity;
+    chronographNodes.forEach(node => {
+      const distance = Math.hypot(player.x - node.x, player.y - node.y);
+      if (distance < nearestDistance) {
+        nearestNode = node;
+        nearestDistance = distance;
+      }
+    });
+    if (nearestDistance > 42) {
+      showToast('MOVE CLOSER TO A CHRONOGRAPH NODE');
+      return;
+    }
+
+    if (nearestNode.markedAngle === null) {
+      nearestNode.markedAngle = elapsed * nearestNode.speed + nearestNode.offset;
+    } else {
+      nearestNode.markedAngle = null;
+    }
+    const marked = nearestNode.markedAngle !== null;
+    playNodeTone(marked);
+    showToast(`${nearestNode.label} LAP ${marked ? 'MARKED' : 'RELEASED'}`);
   }
 
   function drawFurnace(item, index) {
@@ -298,8 +473,10 @@
   function drawScene() {
     drawBackground();
     drawProps();
+    drawChronograph();
     seals.forEach(drawSeal);
     drawPlayer();
+    drawInteractionPrompt();
     if (mode === 'title' || mode === 'instructions') {
       const vignette = ctx.createLinearGradient(0, 0, W, 0);
       vignette.addColorStop(0, 'rgba(10, 11, 10, .58)');
@@ -344,6 +521,7 @@
   function resetGame() {
     player.x = 480; player.y = 336; player.health = 3; player.score = 0; player.invulnerable = 0; player.walk = 0;
     seals.forEach(seal => { seal.collected = false; });
+    chronographNodes.forEach(node => { node.markedAngle = null; });
     keys.clear();
     updateHud();
   }
@@ -444,6 +622,7 @@
   window.addEventListener('keydown', event => {
     const key = event.key.toLowerCase();
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) event.preventDefault();
+    if (key === 'e' && !event.repeat && mode === 'playing') interactWithChronograph();
     keys.add(key);
   });
   window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
