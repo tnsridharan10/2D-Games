@@ -61,8 +61,14 @@
 
       <div id="hud" class="hud" hidden aria-live="polite">
         <div class="hud-group hud-level"><span class="hud-label">CHAPTER</span><strong>01 <i>/</i> THE FIRST FIRING</strong></div>
+        <div class="hud-group hud-sync"><span class="hud-label">CHRONOGRAPH</span><strong><span id="sync-value">0</span><i> / 2</i></strong><div id="sync-meter" class="sync-meter" aria-hidden="true"><span></span><span></span></div></div>
         <div class="hud-group hud-health"><span class="hud-label">VITALITY</span><div id="health-icons" class="health-icons" aria-label="3 health remaining"><span>◆</span><span>◆</span><span>◆</span></div></div>
         <div class="hud-group hud-score"><span class="hud-label">KILN SEALS</span><strong><span id="score-value">00</span><i> / 05</i></strong></div>
+        <div id="beat-indicator" class="beat-indicator" aria-live="off">
+          <span class="beat-label">MASTER BEAT</span>
+          <div id="beat-ring" class="beat-ring"><span id="beat-countdown">0.80</span></div>
+          <span id="beat-caption" class="beat-caption">WAIT FOR THE PULSE</span>
+        </div>
       </div>
       <div id="toast" class="toast" aria-live="polite"></div>
       <div class="frame-caption"><span>THE SUNKEN WORKS</span><span>EST. BEFORE MEMORY</span></div>
