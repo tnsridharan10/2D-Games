@@ -57,6 +57,7 @@
           <button id="continue-button" class="button button-primary" type="button" hidden><span aria-hidden="true">▶</span> Continue to Level 2</button>
           <button id="continue-level3-button" class="button button-primary" type="button" hidden><span aria-hidden="true">▶</span> Continue to Level 3</button>
           <button id="continue-level4-button" class="button button-primary" type="button" hidden><span aria-hidden="true">▶</span> Continue to Level 4</button>
+          <button id="continue-level5-button" class="button button-primary" type="button" hidden><span aria-hidden="true">▶</span> Continue to Level 5</button>
           <button id="title-button" class="button button-quiet" type="button"><span aria-hidden="true">←</span> Title</button>
         </div>
         <div class="panel-foot"><span id="result-foot-label">LEVEL 01 COMPLETE</span><span>✦</span></div>
@@ -87,7 +88,7 @@
       <section id="level4-screen" class="screen-panel compact-panel" aria-labelledby="level4-title" hidden>
         <div class="panel-rule"><span>CHAPTER IV · FIELD NOTES</span><span>✦</span></div>
         <h2 id="level4-title">The Chronograph<br><em>Fortress.</em></h2>
-        <p class="panel-copy">Recover five embers, then sync four independent chronograph laps to the 720 ms master beat. Tune relays I–IV at 0.00, +0.18, +0.36 and +0.54 seconds within 40 seconds. Reach the north gate before the four-minute timer expires. Two shadows replay your route after 3 and 5 seconds. Thermal crack routes shift every 30 seconds; floor tiles warn before collapsing, and moving mechanisms signal before each sweep. Watch the countdowns and use the cyan side bypasses, which stay clear of environmental hazards. Later tile fields and a piston add pressure over time. Checkpoints restore full health and preserve finished stages.</p>
+        <p class="panel-copy">Recover five embers and sync four independent laps to the 720 ms master beat. Tune relays I–IV at 0.00, +0.18, +0.36 and +0.54 seconds within 40 seconds. After the final relay, reach the north gate within 30 seconds. Two shadows replay your route after 3 and 5 seconds; moving cracks, collapsing tiles and mechanisms warn before striking. Use the clear cyan side bypasses. The fortress timer is four minutes; checkpoints preserve completed stages and restore full health.</p>
         <div class="panel-actions">
           <button id="start-level4-button" class="button button-primary" type="button"><span aria-hidden="true">▶</span> Enter the Fortress</button>
           <button id="level4-title-button" class="button button-quiet" type="button"><span aria-hidden="true">←</span> Return to Title</button>
@@ -95,8 +96,18 @@
         <div class="panel-foot"><span>LEVEL 04 · THE CHRONOGRAPH FORTRESS</span><span>✦</span></div>
       </section>
 
+      <section id="level5-screen" class="screen-panel compact-panel" aria-labelledby="level5-title" hidden>
+        <div class="panel-rule"><span>CHAPTER V · FIELD NOTES</span><span>✦</span></div>
+        <h2 id="level5-title">Beyond the<br><em>Fortress.</em></h2>
+        <p class="panel-copy">The Chronograph Fortress has fallen. The road to the next chamber is open; your journey continues beyond these walls.</p>
+        <div class="panel-actions">
+          <button id="level5-title-button" class="button button-quiet" type="button"><span aria-hidden="true">←</span> Return to Title</button>
+        </div>
+        <div class="panel-foot"><span>CHAPTER V · THE ROAD AHEAD</span><span>✦</span></div>
+      </section>
+
       <div id="hud" class="hud" hidden aria-live="polite">
-        <div class="hud-group hud-level"><span class="hud-label">CHAPTER</span><strong><span id="chapter-number">01</span> <i>/</i> <span id="chapter-name">THE FIRST FIRING</span></strong><span id="level-timer-label" class="hud-label level-timer-label" hidden>PASSAGE TIMER</span><strong id="level-timer" class="level-timer" hidden>3:00</strong><span id="checkpoint-status" class="hud-label checkpoint-status" hidden>CHECKPOINT · ENTRY</span><span id="shadow-status" class="hud-label shadow-status" hidden>SHADOW TUTORIAL</span><span id="secondary-shadow-status" class="hud-label shadow-status shadow-two-status" hidden>SHADOW II · 5s REPLAY</span><span id="thermal-status" class="hud-label thermal-status" hidden>THERMAL CRACKS COOL</span><span id="environment-status" class="hud-label environment-status" hidden>THERMAL PATTERN · SHIFT 30.0s</span><span id="floor-status" class="hud-label floor-status" hidden>FLOOR SAFE</span></div>
+        <div class="hud-group hud-level"><span class="hud-label">CHAPTER</span><strong><span id="chapter-number">01</span> <i>/</i> <span id="chapter-name">THE FIRST FIRING</span></strong><span id="level-timer-label" class="hud-label level-timer-label" hidden>PASSAGE TIMER</span><strong id="level-timer" class="level-timer" hidden>3:00</strong><span id="checkpoint-status" class="hud-label checkpoint-status" hidden>CHECKPOINT · ENTRY</span><span id="shadow-status" class="hud-label shadow-status" hidden>SHADOW TUTORIAL</span><span id="secondary-shadow-status" class="hud-label shadow-status shadow-two-status" hidden>SHADOW II · 5s REPLAY</span><span id="thermal-status" class="hud-label thermal-status" hidden>THERMAL CRACKS COOL</span><span id="environment-status" class="hud-label environment-status" hidden>THERMAL PATTERN · SHIFT 30.0s</span><span id="floor-status" class="hud-label floor-status" hidden>FLOOR SAFE</span><span id="escape-status" class="hud-label escape-status" hidden>ESCAPE WINDOW · 30.0s</span></div>
         <div class="hud-group hud-sync"><span class="hud-label">CHRONOGRAPH</span><strong><span id="sync-value">0</span><i> / <span id="sync-total">2</span></i></strong><div id="sync-meter" class="sync-meter" aria-hidden="true"><span></span><span></span></div></div>
         <div class="hud-group hud-health"><span class="hud-label">VITALITY</span><div id="health-icons" class="health-icons" aria-label="3 health remaining"><span>◆</span><span>◆</span><span>◆</span></div></div>
         <div class="hud-group hud-score"><span class="hud-label" id="collectible-label">KILN SEALS</span><strong><span id="score-value">00</span><i> / <span id="score-total">05</span></i></strong><span class="hud-label relay-label">RELAY CIRCUIT</span><strong class="relay-value"><span id="relay-value">0</span><i> / <span id="relay-total">2</span></i></strong><div id="relay-meter" class="sync-meter relay-meter" aria-hidden="true"><span></span><span></span></div></div>

@@ -9,6 +9,7 @@
   const nextChapterScreen = document.getElementById('next-chapter-screen');
   const levelThreeScreen = document.getElementById('level3-screen');
   const levelFourScreen = document.getElementById('level4-screen');
+  const levelFiveScreen = document.getElementById('level5-screen');
   const hud = document.getElementById('hud');
   const chapterLabel = document.getElementById('chapter-label');
   const chapterNumber = document.getElementById('chapter-number');
@@ -24,6 +25,7 @@
   const thermalStatus = document.getElementById('thermal-status');
   const environmentStatus = document.getElementById('environment-status');
   const floorStatus = document.getElementById('floor-status');
+  const escapeStatus = document.getElementById('escape-status');
   const levelTimerLabel = document.getElementById('level-timer-label');
   const levelTimerValue = document.getElementById('level-timer');
   const toast = document.getElementById('toast');
@@ -52,6 +54,7 @@
   const LEVEL_FOUR_GOOD_WINDOW_MS = 135;
   const LEVEL_TWO_RELAY_WINDOW_MS = 45000;
   const LEVEL_FOUR_RELAY_WINDOW_MS = 40000;
+  const LEVEL_FOUR_ESCAPE_WINDOW_MS = 30000;
   const LEVEL_TWO_TIME_LIMIT_MS = 180000;
   const LEVEL_THREE_TIME_LIMIT_MS = 240000;
   const LEVEL_FOUR_TIME_LIMIT_MS = 240000;
@@ -357,6 +360,7 @@
   let gamePhase = 'seals';
   let exitUnlocked = false;
   let relayDeadlineMs = 0;
+  let escapeDeadlineMs = 0;
   let levelDeadlineMs = 0;
   let levelCheckpoint = null;
 
@@ -447,6 +451,16 @@
     relayWindow.classList.toggle('urgent', remainingMs <= 10000);
     if (remainingMs === 0) {
       finish(false, 'The relay window closed before the staggered sequence was complete. Try again.');
+    }
+  }
+
+  function updateEscapeCountdown(nowMs) {
+    if (level !== 4 || mode !== 'playing' || gamePhase !== 'escape') return;
+    const remainingMs = Math.max(0, escapeDeadlineMs - nowMs);
+    escapeStatus.textContent = `ESCAPE WINDOW · ${(remainingMs / 1000).toFixed(1)}s`;
+    escapeStatus.classList.toggle('urgent', remainingMs <= 10000);
+    if (remainingMs === 0) {
+      finish(false, 'The fortress escape window closed. Resume from the EXIT checkpoint and try again.');
     }
   }
 
@@ -1570,11 +1584,18 @@
       updateHud();
       if (relays.every(item => item.synchronized)) {
         exitUnlocked = true;
-        gamePhase = 'exit';
         relayDeadlineMs = 0;
+        if (level === 4) {
+          gamePhase = 'escape';
+          escapeDeadlineMs = nowMs + LEVEL_FOUR_ESCAPE_WINDOW_MS;
+        } else {
+          gamePhase = 'exit';
+        }
         saveCheckpoint('EXIT');
         updateHud();
-        showToast('ALL THREE RELAYS SYNCHRONIZED · KILN EXIT OPEN');
+        showToast(level === 4
+          ? 'ALL FOUR RELAYS SYNCHRONIZED · EXIT OPEN · ESCAPE NOW'
+          : 'ALL THREE RELAYS SYNCHRONIZED · KILN EXIT OPEN');
       } else {
         saveCheckpoint(`RELAY ${relay.label}`);
         showToast(`${grade} · RELAY ${relay.label} SYNCHRONIZED`);
@@ -1582,8 +1603,10 @@
       return;
     }
 
-    if (gamePhase === 'exit') {
-      showToast(`THE KILN EXIT IS OPEN · HEAD ${level >= 2 ? 'NORTH' : 'SOUTH'}`);
+    if (gamePhase === 'exit' || gamePhase === 'escape') {
+      showToast(level === 4
+        ? 'FORTRESS EXIT OPEN · REACH THE NORTH GATE BEFORE TIME RUNS OUT'
+        : `THE KILN EXIT IS OPEN · HEAD ${level >= 2 ? 'NORTH' : 'SOUTH'}`);
       return;
     }
 
@@ -2096,6 +2119,8 @@
     thermalStatus.hidden = level < 3;
     environmentStatus.hidden = level !== 4;
     floorStatus.hidden = level !== 4;
+    escapeStatus.hidden = level !== 4 || gamePhase !== 'escape';
+    if (escapeStatus.hidden) escapeStatus.classList.remove('urgent');
     lapIndicators.hidden = level !== 4;
   }
 
@@ -2109,7 +2134,7 @@
     document.getElementById('result-kicker').textContent = won && level >= 2 ? `LEVEL 0${level} VICTORY` : won ? `LEVEL ${level} COMPLETE` : 'THE EMBERS FADE';
     document.getElementById('result-title').innerHTML = won ? completionTitle : 'Ashes<br><em>and echoes.</em>';
     document.getElementById('result-copy').textContent = won
-      ? level === 4 ? 'All four lap hands and staggered relays are aligned. You crossed the Chronograph Fortress.'
+      ? level === 4 ? 'All four lap hands and staggered relays are aligned. You reached the north gate before the escape window closed.'
         : level === 3 ? 'The three chronograph nodes and all relays are aligned. You survived the shadow and thermal cracks.'
           : level === 2 ? 'All three relays are aligned. You escaped the Burning Passage and opened the way to the next chapter.'
             : 'Both staggered relays are in phase. The south kiln gate stands open.'
@@ -2120,6 +2145,7 @@
     document.getElementById('continue-button').hidden = !(won && level === 1);
     document.getElementById('continue-level3-button').hidden = !(won && level === 2);
     document.getElementById('continue-level4-button').hidden = !(won && level === 3);
+    document.getElementById('continue-level5-button').hidden = !(won && level === 4);
     document.getElementById('title-button').hidden = levelComplete;
     document.getElementById('result-foot-label').textContent = won ? `LEVEL 0${level} COMPLETE` : 'THE CHAMBER WILL WAIT';
     resultScreen.hidden = false;
@@ -2156,10 +2182,12 @@
     nextChapterScreen.hidden = true;
     levelThreeScreen.hidden = true;
     levelFourScreen.hidden = true;
+    levelFiveScreen.hidden = true;
     hud.hidden = false;
     document.getElementById('continue-button').hidden = true;
     document.getElementById('continue-level3-button').hidden = true;
     document.getElementById('continue-level4-button').hidden = true;
+    document.getElementById('continue-level5-button').hidden = true;
     document.getElementById('restart-button').hidden = false;
     document.getElementById('title-button').hidden = false;
   }
@@ -2195,6 +2223,7 @@
     beatEpoch = nowMs;
     levelDeadlineMs = nowMs + getLevelTimeLimitMs();
     relayDeadlineMs = gamePhase === 'relays' ? nowMs + getRelayWindowMs() : 0;
+    escapeDeadlineMs = gamePhase === 'escape' ? nowMs + LEVEL_FOUR_ESCAPE_WINDOW_MS : 0;
     damageTimer = 0;
     if (level !== 4) thermalHazardTime = 0;
     shadowTime = 0;
@@ -2224,12 +2253,29 @@
     nextChapterScreen.hidden = true;
     levelThreeScreen.hidden = true;
     levelFourScreen.hidden = false;
+    levelFiveScreen.hidden = true;
     hud.hidden = true;
     mode = 'chapter4';
     chapterNumber.textContent = '04';
     chapterName.textContent = 'THE CHRONOGRAPH FORTRESS';
     chapterLabel.innerHTML = '<span class="live-dot"></span> CHAPTER IV <b>/</b> THE CHRONOGRAPH FORTRESS';
     roomCaption.textContent = 'CHAPTER IV · THE CHRONOGRAPH FORTRESS';
+  }
+
+  function showLevelFiveIntro() {
+    startScreen.hidden = true;
+    instructionsScreen.hidden = true;
+    resultScreen.hidden = true;
+    nextChapterScreen.hidden = true;
+    levelThreeScreen.hidden = true;
+    levelFourScreen.hidden = true;
+    levelFiveScreen.hidden = false;
+    hud.hidden = true;
+    mode = 'chapter5';
+    chapterNumber.textContent = '05';
+    chapterName.textContent = 'BEYOND THE FORTRESS';
+    chapterLabel.innerHTML = '<span class="live-dot"></span> CHAPTER V <b>/</b> BEYOND THE FORTRESS';
+    roomCaption.textContent = 'CHAPTER V · BEYOND THE FORTRESS';
   }
 
   function configureLevel(levelNumber) {
@@ -2271,6 +2317,7 @@
     gamePhase = 'seals';
     exitUnlocked = false;
     relayDeadlineMs = 0;
+    escapeDeadlineMs = 0;
     levelDeadlineMs = 0;
     updateHud();
   }
@@ -2291,6 +2338,7 @@
     exitUnlocked = false;
     gamePhase = 'seals';
     relayDeadlineMs = 0;
+    escapeDeadlineMs = 0;
     levelDeadlineMs = 0;
     damageTimer = 0;
     thermalHazardTime = 0;
@@ -2335,6 +2383,7 @@
     resultScreen.hidden = true;
     levelThreeScreen.hidden = true;
     levelFourScreen.hidden = true;
+    levelFiveScreen.hidden = true;
     nextChapterScreen.hidden = false;
     hud.hidden = true;
     mode = 'chapter2';
@@ -2346,6 +2395,7 @@
     nextChapterScreen.hidden = true;
     levelThreeScreen.hidden = true;
     levelFourScreen.hidden = true;
+    levelFiveScreen.hidden = true;
     resultScreen.hidden = true;
     startScreen.hidden = false;
     hud.hidden = true;
@@ -2468,6 +2518,7 @@
     update(dt);
     updateLevelTimer(nowMs);
     updateRelayCountdown(nowMs);
+    updateEscapeCountdown(nowMs);
     updateBeatIndicator(nowMs);
     drawScene(nowMs);
     requestAnimationFrame(frame);
@@ -2504,8 +2555,10 @@
     levelThreeScreen.hidden = false;
   });
   document.getElementById('continue-level4-button').addEventListener('click', showLevelFourIntro);
+  document.getElementById('continue-level5-button').addEventListener('click', showLevelFiveIntro);
   document.getElementById('level3-title-button').addEventListener('click', returnToTitle);
   document.getElementById('level4-title-button').addEventListener('click', returnToTitle);
+  document.getElementById('level5-title-button').addEventListener('click', returnToTitle);
   document.getElementById('start-level2-button').addEventListener('click', startGame);
   document.getElementById('start-level3-button').addEventListener('click', () => {
     configureLevel(3);
