@@ -456,7 +456,7 @@
   let relays = levelOneRelays;
   let kilnExit = levelOneExit;
 
-  const player = { x: 480, y: 336, w: 25, h: 29, speed: 195, health: 3, maxHealth: 3, score: 0, invulnerable: 0, facing: 1, walk: 0 };
+  const player = { x: 480, y: 336, w: 25, h: 29, speed: 195, health: 3, maxHealth: 3, score: 0, invulnerable: 0, facing: 1, walk: 0, walking: false };
   const shadow = { x: 480, y: 78, facing: 1 };
   const secondaryShadow = { x: 480, y: 78, facing: 1 };
   const shadowMaster = {
@@ -2689,18 +2689,32 @@
   }
 
   function drawPlayer() {
-    const bob = mode === 'playing' && (keys.has('w') || keys.has('a') || keys.has('s') || keys.has('d') || keys.has('arrowup') || keys.has('arrowdown') || keys.has('arrowleft') || keys.has('arrowright')) ? Math.sin(player.walk * 13) * 1.8 : 0;
+    const walking = mode === 'playing' && player.walking;
+    const stride = walking ? Math.sin(player.walk * 11) : 0;
+    const bob = walking ? Math.abs(stride) * 1.2 : 0;
     const x = player.x; const y = player.y + bob;
     ctx.save();
     if (player.invulnerable > 0 && Math.floor(elapsed * 13) % 2 === 0) ctx.globalAlpha = .45;
     ctx.translate(x, y);
     ctx.scale(player.facing, 1);
     ctx.fillStyle = 'rgba(0, 0, 0, .35)';
-    ctx.beginPath(); ctx.ellipse(0, 12, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 12 - bob, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    ctx.translate(-5.5, 6);
+    ctx.rotate(stride * .18);
     ctx.fillStyle = '#392d25';
-    ctx.fillRect(-9, 6, 7, 8); ctx.fillRect(3, 6, 7, 8);
+    ctx.fillRect(-3.5, 0, 7, 8);
     ctx.fillStyle = '#25231f';
-    ctx.fillRect(-11, 12, 10, 4); ctx.fillRect(2, 12, 10, 4);
+    ctx.fillRect(-5.5, 6, 10, 4);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(6.5, 6);
+    ctx.rotate(-stride * .18);
+    ctx.fillStyle = '#392d25';
+    ctx.fillRect(-3.5, 0, 7, 8);
+    ctx.fillStyle = '#25231f';
+    ctx.fillRect(-4.5, 6, 10, 4);
+    ctx.restore();
     ctx.fillStyle = '#b76840';
     ctx.beginPath(); ctx.moveTo(-10, -1); ctx.lineTo(-8, -8); ctx.lineTo(9, -8); ctx.lineTo(11, 3); ctx.lineTo(7, 9); ctx.lineTo(-8, 9); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#df9b5b'; ctx.fillRect(-8, -6, 3, 11);
@@ -2975,6 +2989,7 @@
     player.facing = checkpoint.facing;
     player.invulnerable = level >= 4 ? 1.5 : 0;
     player.walk = 0;
+    player.walking = false;
     seals.forEach((seal, index) => { seal.collected = checkpoint.collectedSeals[index]; });
     chronographNodes.forEach((node, index) => {
       const savedNode = checkpoint.synchronizedNodes[index];
@@ -3104,7 +3119,7 @@
   }
 
   function resetGame() {
-    player.x = 480; player.y = level >= 2 ? 540 : 336; player.maxHealth = level >= 2 ? 5 : 3; player.health = player.maxHealth; player.score = 0; player.invulnerable = 0; player.walk = 0;
+    player.x = 480; player.y = level >= 2 ? 540 : 336; player.maxHealth = level >= 2 ? 5 : 3; player.health = player.maxHealth; player.score = 0; player.invulnerable = 0; player.walk = 0; player.walking = false;
     seals.forEach(seal => { seal.collected = false; });
     chronographNodes.forEach(node => {
       node.markedAngle = null;
@@ -3199,6 +3214,8 @@
     if (level >= 2) thermalHazardTime += dt;
     updateMovingThermalCrackHud();
     updateLevelFourHazardHud();
+    const startX = player.x;
+    const startY = player.y;
     let dx = 0; let dy = 0;
     if (keys.has('a') || keys.has('arrowleft')) dx -= 1;
     if (keys.has('d') || keys.has('arrowright')) dx += 1;
@@ -3208,13 +3225,14 @@
       const magnitude = Math.hypot(dx, dy);
       dx = dx / magnitude * player.speed * dt;
       dy = dy / magnitude * player.speed * dt;
-      player.walk += dt;
       if (dx !== 0) player.facing = Math.sign(dx);
     }
     const nextX = player.x + dx;
     if (!blocked(nextX, player.y)) player.x = nextX;
     const nextY = player.y + dy;
     if (!blocked(player.x, nextY)) player.y = nextY;
+    player.walking = player.x !== startX || player.y !== startY;
+    if (player.walking) player.walk += dt;
 
     const box = { x: player.x - player.w / 2, y: player.y - player.h / 2, w: player.w, h: player.h };
     updateShadow(dt);
