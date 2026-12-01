@@ -63,7 +63,7 @@
       <section id="next-chapter-screen" class="screen-panel compact-panel" aria-labelledby="next-chapter-title" hidden>
         <div class="panel-rule"><span>CHAPTER II · FIELD NOTES</span><span>✦</span></div>
         <h2 id="next-chapter-title">The Burning<br><em>Passage.</em></h2>
-        <p class="panel-copy">Five embers. Three staggered chronograph hands. Three relays on separate beat phases. Reach the north kiln gate after all relays lock.</p>
+        <p class="panel-copy">Five embers and three staggered hands. Tune relays I → II → III on the master pulse, +0.27s, then +0.53s. Lock all three within 45 seconds to open the north gate.</p>
         <div class="panel-actions">
           <button id="start-level2-button" class="button button-primary" type="button"><span aria-hidden="true">▶</span> Enter the Passage</button>
           <button id="return-to-title-button" class="button button-quiet" type="button"><span aria-hidden="true">←</span> Return to Title</button>
@@ -78,8 +78,14 @@
         <div class="hud-group hud-score"><span class="hud-label" id="collectible-label">KILN SEALS</span><strong><span id="score-value">00</span><i> / <span id="score-total">05</span></i></strong><span class="hud-label relay-label">RELAY CIRCUIT</span><strong class="relay-value"><span id="relay-value">0</span><i> / <span id="relay-total">2</span></i></strong><div id="relay-meter" class="sync-meter relay-meter" aria-hidden="true"><span></span><span></span></div></div>
         <div id="beat-indicator" class="beat-indicator" aria-live="off">
           <span class="beat-label">MASTER BEAT</span>
-          <div id="beat-ring" class="beat-ring"><span id="beat-countdown">0.80</span><i class="beat-target beat-target-main" aria-hidden="true"></i><i class="beat-target beat-target-half" aria-hidden="true"></i></div>
+          <div id="beat-ring" class="beat-ring"><span id="beat-countdown">0.80</span><i class="beat-target beat-target-main" aria-hidden="true"></i><i class="beat-target beat-target-half" aria-hidden="true"></i><i class="beat-target beat-target-third" aria-hidden="true"></i><i class="beat-target beat-target-two-thirds" aria-hidden="true"></i></div>
           <span id="beat-caption" class="beat-caption">WAIT FOR THE PULSE</span>
+          <span id="relay-window" class="relay-window" hidden>RELAY WINDOW <b id="relay-countdown">45.0</b>s</span>
+          <div id="relay-sequence" class="relay-sequence" hidden aria-label="Upcoming relay timing">
+            <span data-relay-step="0">I <b>0.00</b></span>
+            <span data-relay-step="1">II <b>+0.27</b></span>
+            <span data-relay-step="2">III <b>+0.53</b></span>
+          </div>
         </div>
       </div>
       <div id="toast" class="toast" aria-live="polite"></div>

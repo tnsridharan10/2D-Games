@@ -28,11 +28,15 @@
   const beatRing = document.getElementById('beat-ring');
   const beatCountdown = document.getElementById('beat-countdown');
   const beatCaption = document.getElementById('beat-caption');
+  const relayWindow = document.getElementById('relay-window');
+  const relayCountdown = document.getElementById('relay-countdown');
+  const relaySequence = document.getElementById('relay-sequence');
   const W = canvas.width;
   const H = canvas.height;
   const BEAT_INTERVAL_MS = 800;
   const PERFECT_WINDOW_MS = 80;
   const GOOD_WINDOW_MS = 190;
+  const LEVEL_TWO_RELAY_WINDOW_MS = 45000;
   const keys = new Set();
   const levelOneWalls = [
     { x: 0, y: 0, w: W, h: 34 },
@@ -124,6 +128,7 @@
   let beatEpoch = 0;
   let gamePhase = 'seals';
   let exitUnlocked = false;
+  let relayDeadlineMs = 0;
 
   function getBeatState(nowMs = performance.now(), phaseOffsetMs = 0) {
     if (beatEpoch === 0) return { phaseMs: 0, deltaMs: 0, untilNextMs: BEAT_INTERVAL_MS, pulse: 0 };
@@ -139,8 +144,9 @@
 
   function updateBeatIndicator(nowMs) {
     if (mode !== 'playing') return;
+    const pendingRelay = relays.find(relay => !relay.synchronized);
     const nearbyRelay = gamePhase === 'relays'
-      ? relays.find(relay => !relay.synchronized && Math.hypot(player.x - relay.x, player.y - relay.y) <= 42)
+      ? level === 2 ? pendingRelay : relays.find(relay => !relay.synchronized && Math.hypot(player.x - relay.x, player.y - relay.y) <= 42)
       : null;
     const nearbyNode = gamePhase === 'chronograph'
       ? chronographNodes.find(node => !node.synchronized && Math.hypot(player.x - node.x, player.y - node.y) <= 42)
@@ -160,6 +166,16 @@
       : nearbyNode && level === 2 ? `NODE ${nearbyNode.label} · ${timingLabel}` : timingLabel;
     beatRing.style.transform = `scale(${(1 + targetBeat.pulse * .18).toFixed(3)})`;
     beatRing.style.boxShadow = `0 0 ${8 + targetBeat.pulse * 20}px rgba(221, 145, 75, ${(0.16 + targetBeat.pulse * .56).toFixed(2)})`;
+  }
+
+  function updateRelayCountdown(nowMs) {
+    if (level !== 2 || mode !== 'playing' || gamePhase !== 'relays') return;
+    const remainingMs = Math.max(0, relayDeadlineMs - nowMs);
+    relayCountdown.textContent = (remainingMs / 1000).toFixed(1);
+    relayWindow.classList.toggle('urgent', remainingMs <= 10000);
+    if (remainingMs === 0) {
+      finish(false, 'The relay window closed before the staggered sequence was complete. Try again.');
+    }
   }
 
   function roundedRect(x, y, w, h, radius, fill, stroke) {
@@ -430,10 +446,11 @@
     relays.forEach(relay => {
       const active = relay.synchronized;
       const missed = !active && relay.feedbackUntil > nowMs;
+      const upcoming = level === 2 && gamePhase === 'relays' && !active && relays.find(item => !item.synchronized) === relay;
       const beat = getBeatState(nowMs, relay.phaseOffsetMs);
       const color = missed ? '#ef6659' : relay.accent;
       const flash = relay.activatedAt ? Math.max(0, 1 - (nowMs - relay.activatedAt) / 650) : 0;
-      const pulse = active ? .8 : beat.pulse * .4;
+      const pulse = active ? .8 : beat.pulse * .4 + (upcoming ? .25 : 0);
 
       ctx.save();
       ctx.strokeStyle = 'rgba(190, 149, 91, .3)';
@@ -490,7 +507,7 @@
       ctx.fillStyle = '#ead9bc';
       ctx.fillText(`RELAY ${relay.label}`, relay.x, relay.y + 42);
       ctx.fillStyle = color;
-      ctx.fillText(missed ? 'MISSED' : active ? 'LOCKED' : `+${(relay.phaseOffsetMs / 1000).toFixed(1)}s`, relay.x, relay.y + 53);
+      ctx.fillText(missed ? 'MISSED' : active ? 'LOCKED' : upcoming ? 'UP NEXT' : `+${(relay.phaseOffsetMs / 1000).toFixed(1)}s`, relay.x, relay.y + 53);
       ctx.restore();
     });
   }
@@ -542,22 +559,28 @@
       return;
     }
     if (gamePhase === 'relays') {
-      const nearbyRelay = relays.find(relay => !relay.synchronized && Math.hypot(player.x - relay.x, player.y - relay.y) <= 42);
+      const nearbyRelay = relays
+        .filter(relay => !relay.synchronized && Math.hypot(player.x - relay.x, player.y - relay.y) <= 42)
+        .sort((left, right) => Math.hypot(player.x - left.x, player.y - left.y) - Math.hypot(player.x - right.x, player.y - right.y))[0];
       if (nearbyRelay) {
-        const prompt = `E  TUNE RELAY ${nearbyRelay.label}`;
+        const nextRelay = relays.find(relay => !relay.synchronized);
+        const isNextRelay = level !== 2 || nearbyRelay === nextRelay;
+        const prompt = isNextRelay
+          ? `E  TUNE RELAY ${nearbyRelay.label}`
+          : `RELAY ${nearbyRelay.label} · WAIT FOR ${nextRelay.label}`;
         ctx.save();
         ctx.font = '9px "DM Mono", monospace';
         const width = ctx.measureText(prompt).width + 18;
         const x = Math.max(12, Math.min(W - width - 12, player.x - width / 2));
         const y = Math.max(48, player.y - 49);
         roundedRect(x, y, width, 22, 3, 'rgba(25, 23, 19, .94)', 'rgba(229, 177, 112, .65)');
-        ctx.fillStyle = nearbyRelay.feedbackUntil > nowMs ? '#ef8b79' : '#f1d4a9';
+        ctx.fillStyle = nearbyRelay.feedbackUntil > nowMs ? '#ef8b79' : isNextRelay ? '#f1d4a9' : '#e8a96f';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(prompt, x + width / 2, y + 11);
         ctx.restore();
-        return;
       }
+      return;
     }
     const nearby = chronographNodes.find(node => Math.hypot(player.x - node.x, player.y - node.y) <= 42);
     if (!nearby) return;
@@ -613,11 +636,17 @@
         const distance = Math.hypot(player.x - relay.x, player.y - relay.y);
         return !nearest || distance < nearest.distance ? { relay, distance } : nearest;
       }, null);
-      if (!nearestRelay || nearestRelay.distance > 42) {
-        showToast('MOVE CLOSER TO AN ACTIVE RELAY');
+      const relay = level === 2 ? relays.find(item => !item.synchronized) : nearestRelay?.relay;
+      if (!relay) return;
+      if (level === 2 && nearestRelay && nearestRelay.distance <= 42 && nearestRelay.relay !== relay) {
+        showToast(`RELAY ${nearestRelay.relay.label} IS AHEAD · TUNE RELAY ${relay.label} FIRST`);
         return;
       }
-      const { relay } = nearestRelay;
+      const distance = Math.hypot(player.x - relay.x, player.y - relay.y);
+      if (distance > 42) {
+        showToast(`MOVE CLOSER TO RELAY ${relay.label}`);
+        return;
+      }
       const timingError = Math.abs(getBeatState(nowMs, relay.phaseOffsetMs).deltaMs);
       if (timingError > GOOD_WINDOW_MS) {
         relay.feedbackUntil = nowMs + 800;
@@ -634,6 +663,8 @@
       if (relays.every(item => item.synchronized)) {
         exitUnlocked = true;
         gamePhase = 'exit';
+        relayDeadlineMs = 0;
+        updateHud();
         showToast('BOTH RELAYS SYNCHRONIZED · KILN EXIT OPEN');
       } else {
         showToast(`${grade} · RELAY ${relay.label} SYNCHRONIZED`);
@@ -679,6 +710,8 @@
     updateHud();
     if (chronographNodes.every(node => node.synchronized)) {
       gamePhase = 'relays';
+      relayDeadlineMs = level === 2 ? nowMs + LEVEL_TWO_RELAY_WINDOW_MS : 0;
+      updateHud();
       showToast('CHRONOGRAPH LOCKED · TUNE BOTH STAGGERED RELAYS');
     } else {
       showToast(`${grade} · ${nearestNode.label} NODE SYNCED`);
@@ -895,6 +928,15 @@
     controlsCaption.innerHTML = level === 2
       ? 'WASD / ARROWS MOVE <b>·</b> E SYNC THREE HANDS &amp; TUNE RELAYS'
       : 'WASD / ARROWS MOVE <b>·</b> E SYNC BOTH NODES ON BEAT';
+    hud.classList.toggle('level-two', level === 2);
+    const relayChallengeActive = level === 2 && gamePhase === 'relays';
+    relayWindow.hidden = !relayChallengeActive;
+    relaySequence.hidden = !relayChallengeActive;
+    const nextRelayIndex = relays.findIndex(relay => !relay.synchronized);
+    relaySequence.querySelectorAll('[data-relay-step]').forEach((step, index) => {
+      step.classList.toggle('complete', relays[index]?.synchronized === true);
+      step.classList.toggle('next', relayChallengeActive && index === nextRelayIndex);
+    });
     collectibleLabel.textContent = level === 2 ? 'KILN EMBERS' : 'KILN SEALS';
     healthIcons.innerHTML = `${'<span>◆</span>'.repeat(player.health)}${'<span class="lost-heart">◇</span>'.repeat(player.maxHealth - player.health)}`;
     healthIcons.setAttribute('aria-label', `${player.health} of ${player.maxHealth} health remaining`);
@@ -918,7 +960,7 @@
     relayMeter.setAttribute('aria-label', `${relayCount} of ${relays.length} relays synchronized`);
   }
 
-  function finish(won) {
+  function finish(won, reason = '') {
     mode = won ? 'won' : 'lost';
     hud.hidden = true;
     const levelComplete = won && level === 1;
@@ -927,7 +969,7 @@
     document.getElementById('result-title').innerHTML = won ? completionTitle : 'Ashes<br><em>and echoes.</em>';
     document.getElementById('result-copy').textContent = won
       ? level === 2 ? 'All three relays are aligned. The upper kiln gate opens onto the next passage.' : 'Both staggered relays are in phase. The south kiln gate stands open.'
-      : 'The furnace heat was too much. The chamber will wait for you.';
+      : reason || 'The furnace heat was too much. The chamber will wait for you.';
     document.getElementById('restart-button').hidden = levelComplete;
     document.getElementById('restart-button').innerHTML = `<span aria-hidden="true">↻</span> ${won ? 'Replay Level ' + level : 'Try Again'}`;
     document.getElementById('continue-button').hidden = !(won && level === 1);
@@ -957,6 +999,7 @@
     }
     gamePhase = 'seals';
     exitUnlocked = false;
+    relayDeadlineMs = 0;
     updateHud();
   }
 
@@ -975,6 +1018,7 @@
     });
     exitUnlocked = false;
     gamePhase = 'seals';
+    relayDeadlineMs = 0;
     damageTimer = 0;
     keys.clear();
     updateHud();
@@ -1077,6 +1121,7 @@
       if (toastTimer <= 0) toast.classList.remove('visible');
     }
     update(dt);
+    updateRelayCountdown(nowMs);
     updateBeatIndicator(nowMs);
     drawScene(nowMs);
     requestAnimationFrame(frame);
