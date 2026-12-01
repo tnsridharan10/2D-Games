@@ -6,12 +6,15 @@
   const startScreen = document.getElementById('start-screen');
   const instructionsScreen = document.getElementById('instructions-screen');
   const resultScreen = document.getElementById('result-screen');
+  const nextChapterScreen = document.getElementById('next-chapter-screen');
   const hud = document.getElementById('hud');
   const scoreValue = document.getElementById('score-value');
   const healthIcons = document.getElementById('health-icons');
   const toast = document.getElementById('toast');
   const syncValue = document.getElementById('sync-value');
   const syncMeter = document.getElementById('sync-meter');
+  const relayValue = document.getElementById('relay-value');
+  const relayMeter = document.getElementById('relay-meter');
   const beatIndicator = document.getElementById('beat-indicator');
   const beatRing = document.getElementById('beat-ring');
   const beatCountdown = document.getElementById('beat-countdown');
@@ -23,7 +26,8 @@
   const GOOD_WINDOW_MS = 190;
   const keys = new Set();
   const walls = [
-    { x: 0, y: 0, w: W, h: 34 }, { x: 0, y: H - 28, w: W, h: 28 },
+    { x: 0, y: 0, w: W, h: 34 },
+    { x: 0, y: H - 28, w: 450, h: 28 }, { x: 510, y: H - 28, w: W - 510, h: 28 },
     { x: 0, y: 0, w: 28, h: H }, { x: W - 28, y: 0, w: 28, h: H }
   ];
   const obstacles = [
@@ -34,7 +38,7 @@
     { x: 212, y: 380, w: 72, h: 57, kind: 'pot' },
     { x: 676, y: 380, w: 72, h: 57, kind: 'pot' },
     { x: 442, y: 122, w: 76, h: 52, kind: 'pillar' },
-    { x: 442, y: 438, w: 76, h: 52, kind: 'pillar' },
+    { x: 442, y: 420, w: 76, h: 50, kind: 'pillar' },
     { x: 125, y: 330, w: 44, h: 39, kind: 'pot' },
     { x: 791, y: 330, w: 44, h: 39, kind: 'pot' }
   ];
@@ -50,6 +54,11 @@
     { x: 420, y: 336, label: 'LEFT', accent: '#e98b50', speed: 1.25, offset: 0, markedAngle: null, synchronized: false, feedbackUntil: 0 },
     { x: 540, y: 336, label: 'RIGHT', accent: '#83bda4', speed: -0.92, offset: 1.2, markedAngle: null, synchronized: false, feedbackUntil: 0 }
   ];
+  const relays = [
+    { x: 300, y: 304, label: 'I', phaseOffsetMs: 0, accent: '#e98b50', synchronized: false, feedbackUntil: 0, activatedAt: 0 },
+    { x: 660, y: 304, label: 'II', phaseOffsetMs: BEAT_INTERVAL_MS / 2, accent: '#83bda4', synchronized: false, feedbackUntil: 0, activatedAt: 0 }
+  ];
+  const kilnExit = { x: 480, y: 542, collider: { x: 450, y: 509, w: 60, h: 63 } };
 
   const player = { x: 480, y: 336, w: 25, h: 29, speed: 184, health: 3, score: 0, invulnerable: 0, facing: 1, walk: 0 };
   let mode = 'title';
@@ -59,10 +68,12 @@
   let damageTimer = 0;
   let audioContext;
   let beatEpoch = 0;
+  let gamePhase = 'seals';
+  let exitUnlocked = false;
 
-  function getBeatState(nowMs = performance.now()) {
+  function getBeatState(nowMs = performance.now(), phaseOffsetMs = 0) {
     if (beatEpoch === 0) return { phaseMs: 0, deltaMs: 0, untilNextMs: BEAT_INTERVAL_MS, pulse: 0 };
-    const phaseMs = ((nowMs - beatEpoch) % BEAT_INTERVAL_MS + BEAT_INTERVAL_MS) % BEAT_INTERVAL_MS;
+    const phaseMs = ((nowMs - beatEpoch - phaseOffsetMs) % BEAT_INTERVAL_MS + BEAT_INTERVAL_MS) % BEAT_INTERVAL_MS;
     const deltaMs = phaseMs <= BEAT_INTERVAL_MS / 2 ? phaseMs : phaseMs - BEAT_INTERVAL_MS;
     return {
       phaseMs,
@@ -74,16 +85,21 @@
 
   function updateBeatIndicator(nowMs) {
     if (mode !== 'playing') return;
-    const beat = getBeatState(nowMs);
-    const distance = Math.abs(beat.deltaMs);
-    beatCountdown.textContent = (beat.untilNextMs / 1000).toFixed(2);
+    const nearbyRelay = gamePhase === 'relays'
+      ? relays.find(relay => !relay.synchronized && Math.hypot(player.x - relay.x, player.y - relay.y) <= 42)
+      : null;
+    const masterBeat = getBeatState(nowMs);
+    const targetBeat = nearbyRelay ? getBeatState(nowMs, nearbyRelay.phaseOffsetMs) : masterBeat;
+    const distance = Math.abs(targetBeat.deltaMs);
+    beatCountdown.textContent = (targetBeat.untilNextMs / 1000).toFixed(2);
     beatIndicator.classList.toggle('window-perfect', distance <= PERFECT_WINDOW_MS);
     beatIndicator.classList.toggle('window-good', distance > PERFECT_WINDOW_MS && distance <= GOOD_WINDOW_MS);
-    beatCaption.textContent = distance <= PERFECT_WINDOW_MS
+    const timingLabel = distance <= PERFECT_WINDOW_MS
       ? 'PERFECT WINDOW'
       : distance <= GOOD_WINDOW_MS ? 'GOOD WINDOW' : 'NEXT BEAT';
-    beatRing.style.transform = `scale(${(1 + beat.pulse * .18).toFixed(3)})`;
-    beatRing.style.boxShadow = `0 0 ${8 + beat.pulse * 20}px rgba(221, 145, 75, ${(0.16 + beat.pulse * .56).toFixed(2)})`;
+    beatCaption.textContent = nearbyRelay ? `RELAY ${nearbyRelay.label} · ${timingLabel}` : timingLabel;
+    beatRing.style.transform = `scale(${(1 + targetBeat.pulse * .18).toFixed(3)})`;
+    beatRing.style.boxShadow = `0 0 ${8 + targetBeat.pulse * 20}px rgba(221, 145, 75, ${(0.16 + targetBeat.pulse * .56).toFixed(2)})`;
   }
 
   function roundedRect(x, y, w, h, radius, fill, stroke) {
@@ -283,8 +299,129 @@
     });
   }
 
+  function drawRelays(nowMs) {
+    relays.forEach(relay => {
+      const active = relay.synchronized;
+      const missed = !active && relay.feedbackUntil > nowMs;
+      const beat = getBeatState(nowMs, relay.phaseOffsetMs);
+      const color = missed ? '#ef6659' : relay.accent;
+      const flash = relay.activatedAt ? Math.max(0, 1 - (nowMs - relay.activatedAt) / 650) : 0;
+      const pulse = active ? .8 : beat.pulse * .4;
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(190, 149, 91, .3)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(480, 336);
+      ctx.lineTo(relay.x, 336);
+      ctx.lineTo(relay.x, relay.y);
+      ctx.stroke();
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = active ? .65 : .2 + pulse * .4;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(480, 336);
+      ctx.lineTo(relay.x, 336);
+      ctx.lineTo(relay.x, relay.y);
+      ctx.stroke();
+
+      const glow = ctx.createRadialGradient(relay.x, relay.y, 3, relay.x, relay.y, 47 + flash * 20);
+      glow.addColorStop(0, `${color}${Math.round(45 + pulse * 90 + flash * 110).toString(16).padStart(2, '0')}`);
+      glow.addColorStop(1, `${color}00`);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(relay.x, relay.y, 48 + flash * 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#36332c';
+      ctx.strokeStyle = '#9b8666';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(relay.x, relay.y, 27, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = active ? .95 : .5 + pulse * .5;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(relay.x, relay.y, 20 + pulse * 2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      ctx.fillStyle = active ? color : '#27251f';
+      ctx.beginPath();
+      ctx.arc(relay.x, relay.y, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = active ? '#fff1cf' : color;
+      ctx.beginPath();
+      ctx.arc(relay.x, relay.y, 5 + pulse * 2 + flash * 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.textAlign = 'center';
+      ctx.font = '8px "DM Mono", monospace';
+      ctx.fillStyle = '#ead9bc';
+      ctx.fillText(`RELAY ${relay.label}`, relay.x, relay.y + 42);
+      ctx.fillStyle = color;
+      ctx.fillText(missed ? 'MISSED' : active ? 'LOCKED' : `+${(relay.phaseOffsetMs / 1000).toFixed(1)}s`, relay.x, relay.y + 53);
+      ctx.restore();
+    });
+  }
+
+  function drawKilnExit(nowMs) {
+    const glow = exitUnlocked ? .45 + Math.sin(nowMs / 130) * .12 : .12;
+    ctx.save();
+    ctx.fillStyle = '#171815';
+    ctx.fillRect(444, 511, 72, 62);
+    ctx.strokeStyle = exitUnlocked ? `rgba(131, 189, 164, ${glow + .4})` : '#82735d';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(442, 508, 76, 67);
+    ctx.fillStyle = exitUnlocked ? 'rgba(73, 139, 113, .22)' : 'rgba(9, 10, 9, .88)';
+    ctx.fillRect(450, 516, 60, 56);
+    if (exitUnlocked) {
+      ctx.fillStyle = `rgba(130, 212, 171, ${glow})`;
+      ctx.fillRect(452, 518, 56, 50);
+      ctx.fillStyle = 'rgba(220, 247, 215, .72)';
+      ctx.fillRect(478, 522, 4, 42);
+    } else {
+      ctx.strokeStyle = '#ae7651';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(464, 518);
+      ctx.lineTo(464, 570);
+      ctx.moveTo(480, 518);
+      ctx.lineTo(480, 570);
+      ctx.moveTo(496, 518);
+      ctx.lineTo(496, 570);
+      ctx.stroke();
+    }
+    ctx.textAlign = 'center';
+    ctx.font = '8px "DM Mono", monospace';
+    ctx.fillStyle = exitUnlocked ? '#bde3c4' : '#c1a17a';
+    ctx.fillText(exitUnlocked ? 'KILN EXIT · OPEN' : 'KILN EXIT · SEALED', 480, 499);
+    ctx.restore();
+  }
+
   function drawInteractionPrompt(nowMs) {
     if (mode !== 'playing') return;
+    if (gamePhase === 'relays') {
+      const nearbyRelay = relays.find(relay => !relay.synchronized && Math.hypot(player.x - relay.x, player.y - relay.y) <= 42);
+      if (nearbyRelay) {
+        const prompt = `E  TUNE RELAY ${nearbyRelay.label}`;
+        ctx.save();
+        ctx.font = '9px "DM Mono", monospace';
+        const width = ctx.measureText(prompt).width + 18;
+        const x = Math.max(12, Math.min(W - width - 12, player.x - width / 2));
+        const y = Math.max(48, player.y - 49);
+        roundedRect(x, y, width, 22, 3, 'rgba(25, 23, 19, .94)', 'rgba(229, 177, 112, .65)');
+        ctx.fillStyle = nearbyRelay.feedbackUntil > nowMs ? '#ef8b79' : '#f1d4a9';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(prompt, x + width / 2, y + 11);
+        ctx.restore();
+        return;
+      }
+    }
     const nearby = chronographNodes.find(node => Math.hypot(player.x - node.x, player.y - node.y) <= 42);
     if (!nearby) return;
     const message = nearby.synchronized ? `${nearby.label} NODE SYNCED` : `E  SYNC ${nearby.label} ON BEAT`;
@@ -328,6 +465,50 @@
   }
 
   function interactWithChronograph() {
+    const nowMs = performance.now();
+    if (gamePhase === 'seals') {
+      showToast('GATHER ALL FIVE KILN SEALS FIRST');
+      return;
+    }
+
+    if (gamePhase === 'relays') {
+      const nearestRelay = relays.filter(relay => !relay.synchronized).reduce((nearest, relay) => {
+        const distance = Math.hypot(player.x - relay.x, player.y - relay.y);
+        return !nearest || distance < nearest.distance ? { relay, distance } : nearest;
+      }, null);
+      if (!nearestRelay || nearestRelay.distance > 42) {
+        showToast('MOVE CLOSER TO AN ACTIVE RELAY');
+        return;
+      }
+      const { relay } = nearestRelay;
+      const timingError = Math.abs(getBeatState(nowMs, relay.phaseOffsetMs).deltaMs);
+      if (timingError > GOOD_WINDOW_MS) {
+        relay.feedbackUntil = nowMs + 800;
+        playTimingTone('MISSED');
+        showToast(`MISSED · RELAY ${relay.label} · TARGET +${(relay.phaseOffsetMs / 1000).toFixed(1)}S`);
+        return;
+      }
+      const grade = timingError <= PERFECT_WINDOW_MS ? 'PERFECT' : 'GOOD';
+      relay.synchronized = true;
+      relay.activatedAt = nowMs;
+      relay.feedbackUntil = nowMs + 1000;
+      playTimingTone(grade);
+      updateHud();
+      if (relays.every(item => item.synchronized)) {
+        exitUnlocked = true;
+        gamePhase = 'exit';
+        showToast('BOTH RELAYS SYNCHRONIZED · KILN EXIT OPEN');
+      } else {
+        showToast(`${grade} · RELAY ${relay.label} SYNCHRONIZED`);
+      }
+      return;
+    }
+
+    if (gamePhase === 'exit') {
+      showToast('THE KILN EXIT IS OPEN · HEAD SOUTH');
+      return;
+    }
+
     let nearestNode;
     let nearestDistance = Infinity;
     chronographNodes.forEach(node => {
@@ -346,7 +527,6 @@
       showToast(`${nearestNode.label} NODE ALREADY SYNCED`);
       return;
     }
-    const nowMs = performance.now();
     const timingError = Math.abs(getBeatState(nowMs).deltaMs);
     if (timingError > GOOD_WINDOW_MS) {
       nearestNode.feedbackUntil = nowMs + 800;
@@ -360,7 +540,12 @@
     nearestNode.feedbackUntil = nowMs + 1000;
     playTimingTone(grade);
     updateHud();
-    showToast(`${grade} · ${nearestNode.label} NODE SYNCED`);
+    if (chronographNodes.every(node => node.synchronized)) {
+      gamePhase = 'relays';
+      showToast('CHRONOGRAPH LOCKED · TUNE BOTH STAGGERED RELAYS');
+    } else {
+      showToast(`${grade} · ${nearestNode.label} NODE SYNCED`);
+    }
   }
 
   function drawFurnace(item, index) {
@@ -529,6 +714,8 @@
     drawBackground();
     drawProps();
     drawChronograph(nowMs);
+    drawRelays(nowMs);
+    drawKilnExit(nowMs);
     seals.forEach(drawSeal);
     drawPlayer();
     drawInteractionPrompt(nowMs);
@@ -547,7 +734,9 @@
 
   function blocked(x, y) {
     const box = { x: x - player.w / 2, y: y - player.h / 2, w: player.w, h: player.h };
-    return walls.some(wall => overlaps(box, wall)) || obstacles.some(item => overlaps(box, item));
+    return walls.some(wall => overlaps(box, wall))
+      || obstacles.some(item => overlaps(box, item))
+      || (!exitUnlocked && overlaps(box, kilnExit.collider));
   }
 
   function showToast(message) {
@@ -566,16 +755,26 @@
       segment.classList.toggle('filled', index < synchronizedCount);
     });
     syncMeter.setAttribute('aria-label', `${synchronizedCount} of 2 nodes synchronized`);
+    const relayCount = relays.filter(relay => relay.synchronized).length;
+    relayValue.textContent = String(relayCount);
+    relayMeter.querySelectorAll('span').forEach((segment, index) => {
+      segment.classList.toggle('filled', index < relayCount);
+    });
+    relayMeter.setAttribute('aria-label', `${relayCount} of 2 relays synchronized`);
   }
 
   function finish(won) {
     mode = won ? 'won' : 'lost';
     hud.hidden = true;
-    document.getElementById('result-kicker').textContent = won ? 'THE KILN REMEMBERS' : 'THE EMBERS FADE';
-    document.getElementById('result-title').innerHTML = won ? 'A fire<br><em>rekindled.</em>' : 'Ashes<br><em>and echoes.</em>';
+    document.getElementById('result-kicker').textContent = won ? 'LEVEL 1 COMPLETE' : 'THE EMBERS FADE';
+    document.getElementById('result-title').innerHTML = won ? 'The kiln<br><em>remembers.</em>' : 'Ashes<br><em>and echoes.</em>';
     document.getElementById('result-copy').textContent = won
-      ? 'All five seals are gathered. The old chamber stirs to life.'
+      ? 'Both staggered relays are in phase. The south kiln gate stands open.'
       : 'The furnace heat was too much. The chamber will wait for you.';
+    document.getElementById('restart-button').hidden = won;
+    document.getElementById('continue-button').hidden = !won;
+    document.getElementById('title-button').hidden = won;
+    document.getElementById('result-foot-label').textContent = won ? 'LEVEL 1 COMPLETE' : 'THE CHAMBER WILL WAIT';
     resultScreen.hidden = false;
   }
 
@@ -587,6 +786,13 @@
       node.synchronized = false;
       node.feedbackUntil = 0;
     });
+    relays.forEach(relay => {
+      relay.synchronized = false;
+      relay.feedbackUntil = 0;
+      relay.activatedAt = 0;
+    });
+    exitUnlocked = false;
+    gamePhase = 'seals';
     keys.clear();
     updateHud();
   }
@@ -598,7 +804,11 @@
     startScreen.hidden = true;
     instructionsScreen.hidden = true;
     resultScreen.hidden = true;
+    nextChapterScreen.hidden = true;
     hud.hidden = false;
+    document.getElementById('continue-button').hidden = true;
+    document.getElementById('restart-button').hidden = false;
+    document.getElementById('title-button').hidden = false;
     showToast('FIND THE FIVE KILN SEALS');
   }
 
@@ -628,7 +838,10 @@
         player.score += 100;
         updateHud();
         showToast(`KILN SEAL RECOVERED  ·  ${player.score / 100} / 5`);
-        if (seals.every(item => item.collected)) finish(true);
+        if (seals.every(item => item.collected)) {
+          gamePhase = 'chronograph';
+          showToast('SEALS COMPLETE · SYNC BOTH CHRONOGRAPH DIALS');
+        }
       }
     });
 
@@ -647,6 +860,8 @@
     } else {
       damageTimer = 0;
     }
+
+    if (exitUnlocked && Math.hypot(player.x - kilnExit.x, player.y - kilnExit.y) <= 32) finish(true);
   }
 
   function frame(timestamp) {
@@ -677,6 +892,16 @@
     mode = 'title';
   });
   document.getElementById('restart-button').addEventListener('click', startGame);
+  document.getElementById('continue-button').addEventListener('click', () => {
+    resultScreen.hidden = true;
+    nextChapterScreen.hidden = false;
+    mode = 'chapter2';
+  });
+  document.getElementById('return-to-title-button').addEventListener('click', () => {
+    nextChapterScreen.hidden = true;
+    startScreen.hidden = false;
+    mode = 'title';
+  });
   document.getElementById('title-button').addEventListener('click', () => {
     resultScreen.hidden = true;
     startScreen.hidden = false;
