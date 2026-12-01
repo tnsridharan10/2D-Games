@@ -52,12 +52,18 @@
   const GOOD_WINDOW_MS = 190;
   const LEVEL_FOUR_PERFECT_WINDOW_MS = 55;
   const LEVEL_FOUR_GOOD_WINDOW_MS = 135;
+  const LEVEL_FIVE_BEAT_PATTERN_MS = [520, 680, 480, 760, 560];
+  const LEVEL_FIVE_PERFECT_WINDOW_MS = 32;
+  const LEVEL_FIVE_GOOD_WINDOW_MS = 92;
   const LEVEL_TWO_RELAY_WINDOW_MS = 45000;
   const LEVEL_FOUR_RELAY_WINDOW_MS = 40000;
+  const LEVEL_FIVE_RELAY_WINDOW_MS = 55000;
   const LEVEL_FOUR_ESCAPE_WINDOW_MS = 30000;
+  const LEVEL_FIVE_ESCAPE_WINDOW_MS = 25000;
   const LEVEL_TWO_TIME_LIMIT_MS = 180000;
   const LEVEL_THREE_TIME_LIMIT_MS = 240000;
   const LEVEL_FOUR_TIME_LIMIT_MS = 240000;
+  const LEVEL_FIVE_TIME_LIMIT_MS = 300000;
   const THERMAL_CRACK_CYCLE_SECONDS = 7;
   const THERMAL_CRACK_WARNING_SECONDS = 2.2;
   const THERMAL_CRACK_ACTIVE_SECONDS = 2.5;
@@ -327,6 +333,93 @@
     { x: 800, y: 322, label: 'IV', phaseOffsetMs: LEVEL_FOUR_BEAT_INTERVAL_MS * 3 / 4, accent: '#b5c78c', synchronized: false, feedbackUntil: 0, activatedAt: 0 }
   ];
   const levelFourExit = levelTwoExit;
+  const levelFiveWalls = levelFourWalls;
+  const levelFiveObstacles = levelFourObstacles;
+  const levelFiveSafeZones = [
+    { x: 44, y: 242, w: 70, h: 308, label: 'WEST REFUGE' },
+    { x: 846, y: 242, w: 70, h: 308, label: 'EAST REFUGE' }
+  ];
+  const levelFiveThermalPatternNames = ['CRUCIBLE', 'VITRIFICATION', 'LAST TEMPER'];
+  const levelFiveThermalCracks = [
+    ...levelFourThermalCracks,
+    {
+      label: 'CROWN FLARE',
+      orientation: 'horizontal',
+      width: 116,
+      height: 16,
+      path: [{ x: 286, y: 164 }, { x: 674, y: 164 }],
+      patternPaths: [
+        [{ x: 286, y: 164 }, { x: 674, y: 164 }],
+        [{ x: 306, y: 174 }, { x: 654, y: 174 }],
+        [{ x: 266, y: 154 }, { x: 694, y: 154 }]
+      ],
+      segmentSeconds: 1.65,
+      pathOffset: 1.7,
+      startDelay: 8.5
+    },
+    {
+      label: 'SOUTH TEMPER',
+      orientation: 'horizontal',
+      width: 122,
+      height: 16,
+      path: [{ x: 328, y: 408 }, { x: 632, y: 408 }],
+      patternPaths: [
+        [{ x: 328, y: 408 }, { x: 632, y: 408 }],
+        [{ x: 348, y: 424 }, { x: 612, y: 424 }],
+        [{ x: 308, y: 392 }, { x: 652, y: 392 }]
+      ],
+      segmentSeconds: 1.5,
+      pathOffset: 2.4,
+      startDelay: 12
+    }
+  ];
+  const levelFiveCollapsingTiles = [
+    ...levelFourCollapsingTiles,
+    { x: 382, y: 292, w: 58, h: 46, startDelay: 62, cycleSeconds: 15 },
+    { x: 520, y: 292, w: 58, h: 46, startDelay: 72, cycleSeconds: 14 },
+    { x: 450, y: 414, w: 60, h: 46, startDelay: 82, cycleSeconds: 14 }
+  ];
+  const levelFiveMovingObstacles = [
+    ...levelFourMovingObstacles,
+    {
+      label: 'CROWN HAMMER',
+      kind: 'hammer',
+      width: 66,
+      height: 20,
+      unlockTime: 72,
+      path: [{ x: 296, y: 430 }, { x: 664, y: 430 }]
+    },
+    {
+      label: 'CRUCIBLE RAM',
+      kind: 'piston',
+      width: 38,
+      height: 48,
+      unlockTime: 118,
+      path: [{ x: 480, y: 276 }, { x: 480, y: 402 }]
+    }
+  ];
+  const levelFiveSeals = [
+    { x: 220, y: 108, collected: false },
+    { x: 740, y: 108, collected: false },
+    { x: 180, y: 510, collected: false },
+    { x: 780, y: 510, collected: false },
+    { x: 480, y: 96, collected: false }
+  ];
+  const levelFiveNodes = [
+    { x: 300, y: 300, label: 'I', speed: 1.34, offset: 0, phaseOffsetMs: 0, accent: '#ffb35c', markedAngle: null, synchronized: false, feedbackUntil: 0 },
+    { x: 382, y: 220, label: 'II', speed: -1.47, offset: .7, phaseOffsetMs: 120, accent: '#90e0d0', markedAngle: null, synchronized: false, feedbackUntil: 0 },
+    { x: 578, y: 220, label: 'III', speed: 1.18, offset: 1.4, phaseOffsetMs: 240, accent: '#f37b5e', markedAngle: null, synchronized: false, feedbackUntil: 0 },
+    { x: 660, y: 300, label: 'IV', speed: -1.28, offset: 2.1, phaseOffsetMs: 360, accent: '#c2d27b', markedAngle: null, synchronized: false, feedbackUntil: 0 },
+    { x: 480, y: 360, label: 'V', speed: 1.55, offset: 2.8, phaseOffsetMs: 480, accent: '#c7a6f4', markedAngle: null, synchronized: false, feedbackUntil: 0 }
+  ];
+  const levelFiveRelays = [
+    { x: 160, y: 322, label: 'I', phaseOffsetMs: 0, accent: '#ffb35c', synchronized: false, feedbackUntil: 0, activatedAt: 0 },
+    { x: 300, y: 440, label: 'II', phaseOffsetMs: 120, accent: '#90e0d0', synchronized: false, feedbackUntil: 0, activatedAt: 0 },
+    { x: 480, y: 480, label: 'III', phaseOffsetMs: 240, accent: '#f37b5e', synchronized: false, feedbackUntil: 0, activatedAt: 0 },
+    { x: 660, y: 440, label: 'IV', phaseOffsetMs: 360, accent: '#c2d27b', synchronized: false, feedbackUntil: 0, activatedAt: 0 },
+    { x: 800, y: 322, label: 'V', phaseOffsetMs: 480, accent: '#c7a6f4', synchronized: false, feedbackUntil: 0, activatedAt: 0 }
+  ];
+  const levelFiveExit = levelTwoExit;
   const SHADOW_TUTORIAL_SECONDS = 10;
   const SHADOW_TRAIL_DELAY_SECONDS = 3;
   const SECONDARY_SHADOW_TRAIL_DELAY_SECONDS = 5;
@@ -365,52 +458,96 @@
   let levelCheckpoint = null;
 
   function getBeatIntervalMs() {
-    return level === 4 ? LEVEL_FOUR_BEAT_INTERVAL_MS : BEAT_INTERVAL_MS;
+    return level === 5 ? LEVEL_FIVE_BEAT_PATTERN_MS[0]
+      : level === 4 ? LEVEL_FOUR_BEAT_INTERVAL_MS : BEAT_INTERVAL_MS;
   }
 
   function getPerfectWindowMs() {
-    return level === 4 ? LEVEL_FOUR_PERFECT_WINDOW_MS : PERFECT_WINDOW_MS;
+    return level === 5 ? LEVEL_FIVE_PERFECT_WINDOW_MS
+      : level === 4 ? LEVEL_FOUR_PERFECT_WINDOW_MS : PERFECT_WINDOW_MS;
   }
 
   function getGoodWindowMs() {
-    return level === 4 ? LEVEL_FOUR_GOOD_WINDOW_MS : GOOD_WINDOW_MS;
+    return level === 5 ? LEVEL_FIVE_GOOD_WINDOW_MS
+      : level === 4 ? LEVEL_FOUR_GOOD_WINDOW_MS : GOOD_WINDOW_MS;
   }
 
   function getRelayWindowMs() {
-    return level === 4 ? LEVEL_FOUR_RELAY_WINDOW_MS : LEVEL_TWO_RELAY_WINDOW_MS;
+    return level === 5 ? LEVEL_FIVE_RELAY_WINDOW_MS
+      : level === 4 ? LEVEL_FOUR_RELAY_WINDOW_MS : LEVEL_TWO_RELAY_WINDOW_MS;
+  }
+
+  function getEscapeWindowMs() {
+    return level === 5 ? LEVEL_FIVE_ESCAPE_WINDOW_MS : LEVEL_FOUR_ESCAPE_WINDOW_MS;
   }
 
   function getLevelTimeLimitMs() {
     if (level === 2) return LEVEL_TWO_TIME_LIMIT_MS;
     if (level === 3) return LEVEL_THREE_TIME_LIMIT_MS;
+    if (level === 5) return LEVEL_FIVE_TIME_LIMIT_MS;
     return LEVEL_FOUR_TIME_LIMIT_MS;
   }
 
   function getMovingThermalCracks() {
-    return level === 4 ? levelFourThermalCracks : levelThreeThermalCracks;
+    return level === 5 ? levelFiveThermalCracks
+      : level === 4 ? levelFourThermalCracks : levelThreeThermalCracks;
   }
 
   function getBeatState(nowMs = performance.now(), phaseOffsetMs = 0) {
     const intervalMs = getBeatIntervalMs();
-    if (beatEpoch === 0) return { phaseMs: 0, deltaMs: 0, untilNextMs: intervalMs, pulse: 0 };
+    if (level === 5) {
+      const patternDurationMs = LEVEL_FIVE_BEAT_PATTERN_MS.reduce((total, duration) => total + duration, 0);
+      if (beatEpoch === 0) {
+        return { phaseMs: 0, deltaMs: 0, untilNextMs: intervalMs, pulse: 0, intervalMs, stepIndex: 0 };
+      }
+      const patternPosition = ((nowMs - beatEpoch - phaseOffsetMs) % patternDurationMs + patternDurationMs) % patternDurationMs;
+      let stepIndex = 0;
+      let stepStartMs = 0;
+      while (stepIndex < LEVEL_FIVE_BEAT_PATTERN_MS.length - 1
+        && patternPosition >= stepStartMs + LEVEL_FIVE_BEAT_PATTERN_MS[stepIndex]) {
+        stepStartMs += LEVEL_FIVE_BEAT_PATTERN_MS[stepIndex];
+        stepIndex += 1;
+      }
+      const stepIntervalMs = LEVEL_FIVE_BEAT_PATTERN_MS[stepIndex];
+      const phaseMs = patternPosition - stepStartMs;
+      const deltaMs = phaseMs <= stepIntervalMs / 2 ? phaseMs : phaseMs - stepIntervalMs;
+      return {
+        phaseMs,
+        deltaMs,
+        untilNextMs: stepIntervalMs - phaseMs,
+        pulse: Math.exp(-phaseMs / 95),
+        intervalMs: stepIntervalMs,
+        stepIndex
+      };
+    }
+    if (beatEpoch === 0) return { phaseMs: 0, deltaMs: 0, untilNextMs: intervalMs, pulse: 0, intervalMs, stepIndex: 0 };
     const phaseMs = ((nowMs - beatEpoch - phaseOffsetMs) % intervalMs + intervalMs) % intervalMs;
     const deltaMs = phaseMs <= intervalMs / 2 ? phaseMs : phaseMs - intervalMs;
     return {
       phaseMs,
       deltaMs,
       untilNextMs: intervalMs - phaseMs,
-      pulse: Math.exp(-phaseMs / 105)
+      pulse: Math.exp(-phaseMs / 105),
+      intervalMs,
+      stepIndex: 0
     };
   }
 
   function updateLapIndicators(nowMs) {
-    lapIndicators.hidden = level !== 4;
-    if (level !== 4) return;
+    lapIndicators.hidden = level < 4;
+    if (level < 4) return;
+    const lapCaption = lapIndicators.querySelector('.lap-caption');
+    lapCaption.textContent = level === 5 ? 'FIVE INDEPENDENT LAP HANDS' : 'INDEPENDENT LAP HANDS';
+    lapIndicators.setAttribute(
+      'aria-label',
+      `${level === 5 ? 'Five' : 'Four'} independent chronograph lap indicators`
+    );
     lapIndicators.querySelectorAll('[data-lap-index]').forEach((indicator, index) => {
       const node = chronographNodes[index];
+      indicator.hidden = !node;
       if (!node) return;
       const beat = getBeatState(nowMs, node.phaseOffsetMs);
-      indicator.style.setProperty('--lap-angle', `${beat.phaseMs / getBeatIntervalMs() * 360}deg`);
+      indicator.style.setProperty('--lap-angle', `${beat.phaseMs / beat.intervalMs * 360}deg`);
       indicator.classList.toggle('window-good', Math.abs(beat.deltaMs) <= getGoodWindowMs());
       indicator.classList.toggle('synced', node.synchronized);
       indicator.setAttribute('aria-label', `Lap ${node.label}: ${node.synchronized ? 'synchronized' : `${Math.round(beat.untilNextMs)} milliseconds to beat`}`);
@@ -439,7 +576,9 @@
       : distance <= getGoodWindowMs() ? 'GOOD WINDOW' : 'NEXT BEAT';
     beatCaption.textContent = nearbyRelay
       ? `RELAY ${nearbyRelay.label} · ${timingLabel}`
-      : nearbyNode && level >= 2 ? `NODE ${nearbyNode.label} · ${timingLabel}` : level === 4 ? `FOUR-LAP MASTER · ${timingLabel}` : timingLabel;
+      : nearbyNode && level >= 2 ? `NODE ${nearbyNode.label} · ${timingLabel}`
+        : level === 5 ? `FIVE-LAP MASTER · STEP ${targetBeat.stepIndex + 1} · ${timingLabel}`
+          : level === 4 ? `FOUR-LAP MASTER · ${timingLabel}` : timingLabel;
     beatRing.style.transform = `scale(${(1 + targetBeat.pulse * .18).toFixed(3)})`;
     beatRing.style.boxShadow = `0 0 ${8 + targetBeat.pulse * 20}px rgba(221, 145, 75, ${(0.16 + targetBeat.pulse * .56).toFixed(2)})`;
   }
@@ -455,12 +594,12 @@
   }
 
   function updateEscapeCountdown(nowMs) {
-    if (level !== 4 || mode !== 'playing' || gamePhase !== 'escape') return;
+    if (level < 4 || mode !== 'playing' || gamePhase !== 'escape') return;
     const remainingMs = Math.max(0, escapeDeadlineMs - nowMs);
     escapeStatus.textContent = `ESCAPE WINDOW · ${(remainingMs / 1000).toFixed(1)}s`;
     escapeStatus.classList.toggle('urgent', remainingMs <= 10000);
     if (remainingMs === 0) {
-      finish(false, 'The fortress escape window closed. Resume from the EXIT checkpoint and try again.');
+      finish(false, `The ${level === 5 ? 'final kiln' : 'fortress'} escape window closed. Resume from the EXIT checkpoint and try again.`);
     }
   }
 
@@ -471,7 +610,9 @@
     levelTimerValue.textContent = `${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, '0')}`;
     levelTimerValue.classList.toggle('urgent', remainingMs <= 30000);
     if (remainingMs === 0) {
-      const reason = level === 4
+      const reason = level === 5
+        ? 'The Final Kiln timer expired. Resume from your latest checkpoint and try again.'
+        : level === 4
         ? 'The Chronograph Fortress timer expired. Resume from your latest checkpoint and try again.'
         : level === 3
           ? 'The Shadow Chamber timer expired. Resume from your latest checkpoint and try again.'
@@ -514,7 +655,7 @@
 
     const shadowDistance = Math.hypot(player.x - shadow.x, player.y - shadow.y);
     const safeSeconds = Math.max(0, Math.ceil(SHADOW_TUTORIAL_SECONDS - shadowTime));
-    shadowStatus.textContent = level === 4
+    shadowStatus.textContent = level >= 4
       ? shadowTime < SHADOW_TUTORIAL_SECONDS
         ? `SHADOW I · 3s REPLAY · ${safeSeconds}s SAFE`
         : shadowDistance <= SHADOW_WARNING_DISTANCE ? 'SHADOW I · WARNING NEAR' : 'SHADOW I · TRACKING'
@@ -523,7 +664,7 @@
         : shadowDistance <= SHADOW_WARNING_DISTANCE ? 'WARNING · SHADOW NEAR' : 'SHADOW TRACKING';
     shadowStatus.classList.toggle('urgent', shadowTime >= SHADOW_TUTORIAL_SECONDS && shadowDistance <= SHADOW_WARNING_DISTANCE);
 
-    if (level !== 4) return;
+    if (level < 4) return;
     secondaryShadowTrail.push({ time: shadowTime, x: player.x, y: player.y });
     const secondaryOldestTrailTime = shadowTime - SECONDARY_SHADOW_TRAIL_DELAY_SECONDS - SHADOW_TRAIL_VISUAL_SECONDS;
     while (secondaryShadowTrail.length > 2 && secondaryShadowTrail[1].time < secondaryOldestTrailTime) {
@@ -567,7 +708,11 @@
       drawShadowChamberBackground();
       return;
     }
-    if (level === 4) {
+    if (level === 5) {
+      drawFinalKilnBackground();
+      return;
+    }
+    if (level >= 4) {
       drawChronographFortressBackground();
       return;
     }
@@ -775,6 +920,94 @@
     ctx.fillText('THE CHRONOGRAPH FORTRESS', 480, 105);
   }
 
+  function drawFinalKilnBackground() {
+    const floor = ctx.createLinearGradient(0, 30, 0, H);
+    floor.addColorStop(0, '#713b2d');
+    floor.addColorStop(.42, '#48251f');
+    floor.addColorStop(1, '#211718');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, 0, W, H);
+
+    for (let row = 0; row < 10; row += 1) {
+      for (let col = 0; col < 15; col += 1) {
+        const x = 35 + col * 60;
+        const y = 44 + row * 53;
+        const alternate = (row + col) % 2 === 0;
+        ctx.fillStyle = alternate ? 'rgba(255, 178, 106, .045)' : 'rgba(12, 8, 10, .2)';
+        ctx.fillRect(x, y, 56, 49);
+        ctx.strokeStyle = 'rgba(242, 154, 91, .2)';
+        ctx.strokeRect(x, y, 56, 49);
+        ctx.fillStyle = 'rgba(255, 193, 128, .35)';
+        ctx.fillRect(x + 4, y + 4, 2, 2);
+        ctx.fillRect(x + 50, y + 43, 2, 2);
+      }
+    }
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 156, 83, .2)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(480, 310, 198, 0, Math.PI * 2);
+    ctx.arc(480, 310, 214, 0, Math.PI * 2);
+    for (let index = 0; index < 5; index += 1) {
+      const angle = -Math.PI / 2 + index * Math.PI * 2 / 5;
+      ctx.moveTo(480 + Math.cos(angle) * 214, 310 + Math.sin(angle) * 214);
+      ctx.lineTo(480 + Math.cos(angle) * 246, 310 + Math.sin(angle) * 246);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = '#211719';
+    ctx.fillRect(0, 0, 450, 38);
+    ctx.fillRect(510, 0, W - 510, 38);
+    ctx.fillRect(0, H - 34, W, 34);
+    ctx.fillRect(0, 0, 34, H);
+    ctx.fillRect(W - 34, 0, 34, H);
+    ctx.strokeStyle = '#db8655';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(17, 17, W - 34, H - 34);
+    ctx.strokeStyle = 'rgba(255, 190, 130, .34)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(36, 40, W - 72, H - 80);
+
+    ctx.fillStyle = 'rgba(255, 154, 84, .76)';
+    for (let x = 54; x <= 906; x += 142) {
+      ctx.fillRect(x, 8, 24, 5);
+      ctx.fillRect(x, H - 13, 24, 5);
+    }
+    ctx.textAlign = 'center';
+    ctx.font = '9px "DM Mono", monospace';
+    ctx.fillStyle = 'rgba(255, 211, 165, .82)';
+    ctx.fillText('THE FINAL KILN', 480, 105);
+  }
+
+  function drawFinalKilnCore(nowMs) {
+    const pulse = .5 + Math.sin(nowMs / 370) * .5;
+    ctx.save();
+    ctx.translate(480, 310);
+    ctx.rotate(nowMs / 18000);
+    ctx.shadowColor = '#ff713f';
+    ctx.shadowBlur = 12 + pulse * 12;
+    for (let ring = 0; ring < 4; ring += 1) {
+      ctx.beginPath();
+      ctx.setLineDash(ring % 2 ? [6, 8] : []);
+      ctx.strokeStyle = `rgba(255, ${128 + ring * 18}, ${72 + ring * 14}, ${.34 + pulse * .16})`;
+      ctx.lineWidth = ring === 0 ? 2 : 1;
+      ctx.arc(0, 0, 50 + ring * 15, ring * .22, Math.PI * 2 - ring * .22);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    const glow = ctx.createRadialGradient(0, 0, 5, 0, 0, 44);
+    glow.addColorStop(0, `rgba(255, 213, 139, ${.42 + pulse * .2})`);
+    glow.addColorStop(.45, 'rgba(232, 91, 48, .36)');
+    glow.addColorStop(1, 'rgba(69, 25, 23, .06)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 44, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawWallOrnaments() {
     for (const x of [70, 260, 480, 700, 890]) {
       ctx.fillStyle = '#555248';
@@ -825,7 +1058,7 @@
   }
 
   function getMovingThermalCrackPhase(crack) {
-    const patternWarningRemaining = level === 4 ? getLevelFourPatternWarningRemaining() : null;
+    const patternWarningRemaining = level >= 4 ? getThermalPatternWarningRemaining() : null;
     if (patternWarningRemaining !== null) return 'warning';
     const elapsed = thermalHazardTime - crack.startDelay;
     if (elapsed < 0) return 'cooldown';
@@ -835,17 +1068,18 @@
     return 'cooldown';
   }
 
-  function getLevelFourThermalPatternState() {
+  function getThermalPatternState() {
+    const patternNames = level === 5 ? levelFiveThermalPatternNames : levelFourThermalPatternNames;
     const phase = thermalHazardTime % LEVEL_FOUR_THERMAL_PATTERN_SECONDS;
     return {
-      index: Math.floor(thermalHazardTime / LEVEL_FOUR_THERMAL_PATTERN_SECONDS) % levelFourThermalPatternNames.length,
+      index: Math.floor(thermalHazardTime / LEVEL_FOUR_THERMAL_PATTERN_SECONDS) % patternNames.length,
       phase,
       remaining: LEVEL_FOUR_THERMAL_PATTERN_SECONDS - phase
     };
   }
 
-  function getLevelFourPatternWarningRemaining() {
-    const pattern = getLevelFourThermalPatternState();
+  function getThermalPatternWarningRemaining() {
+    const pattern = getThermalPatternState();
     if (pattern.remaining <= LEVEL_FOUR_PATTERN_WARNING_SECONDS) return pattern.remaining;
     if (thermalHazardTime >= LEVEL_FOUR_THERMAL_PATTERN_SECONDS && pattern.phase < LEVEL_FOUR_PATTERN_WARNING_SECONDS) {
       return LEVEL_FOUR_PATTERN_WARNING_SECONDS - pattern.phase;
@@ -854,8 +1088,8 @@
   }
 
   function getMovingThermalCrackPath(crack) {
-    if (level !== 4 || !crack.patternPaths) return crack.path;
-    return crack.patternPaths[getLevelFourThermalPatternState().index];
+    if (level < 4 || !crack.patternPaths) return crack.path;
+    return crack.patternPaths[getThermalPatternState().index];
   }
 
   function getMovingThermalCrackPosition(crack) {
@@ -886,7 +1120,7 @@
   }
 
   function getMovingThermalCrackWarningCountdown(crack) {
-    const patternWarningRemaining = level === 4 ? getLevelFourPatternWarningRemaining() : null;
+    const patternWarningRemaining = level >= 4 ? getThermalPatternWarningRemaining() : null;
     if (patternWarningRemaining !== null) return patternWarningRemaining;
     const elapsed = thermalHazardTime - crack.startDelay;
     if (elapsed < 0) return null;
@@ -948,9 +1182,22 @@
   }
 
   function isInEnvironmentalSafeZone(x, y) {
-    return level === 4 && levelFourSafeZones.some(zone =>
+    const safeZones = level === 5 ? levelFiveSafeZones : levelFourSafeZones;
+    return level >= 4 && safeZones.some(zone =>
       x >= zone.x && x <= zone.x + zone.w && y >= zone.y && y <= zone.y + zone.h
     );
+  }
+
+  function getCollapsingTiles() {
+    return level === 5 ? levelFiveCollapsingTiles : levelFourCollapsingTiles;
+  }
+
+  function getMovingObstacles() {
+    return level === 5 ? levelFiveMovingObstacles : levelFourMovingObstacles;
+  }
+
+  function getEnvironmentalSafeZones() {
+    return level === 5 ? levelFiveSafeZones : levelFourSafeZones;
   }
 
   function updateMovingThermalCrackHud() {
@@ -967,20 +1214,23 @@
   }
 
   function updateLevelFourHazardHud() {
-    if (level !== 4) return;
-    const pattern = getLevelFourThermalPatternState();
-    const stage = Math.min(4, Math.floor(thermalHazardTime / 45) + 1);
-    environmentStatus.textContent = `PATTERN ${levelFourThermalPatternNames[pattern.index]} · NEXT SHIFT IN ${pattern.remaining.toFixed(1)}s · STAGE ${stage}`;
-    environmentStatus.classList.toggle('warning', getLevelFourPatternWarningRemaining() !== null);
+    if (level < 4) return;
+    const patternNames = level === 5 ? levelFiveThermalPatternNames : levelFourThermalPatternNames;
+    const pattern = getThermalPatternState();
+    const stage = Math.min(level === 5 ? 5 : 4, Math.floor(thermalHazardTime / 45) + 1);
+    environmentStatus.textContent = `PATTERN ${patternNames[pattern.index]} · NEXT SHIFT IN ${pattern.remaining.toFixed(1)}s · STAGE ${stage}`;
+    environmentStatus.classList.toggle('warning', getThermalPatternWarningRemaining() !== null);
 
-    const tileStates = levelFourCollapsingTiles.map(tile => getCollapsingTileState(tile));
+    const collapsingTiles = getCollapsingTiles();
+    const movingObstacles = getMovingObstacles();
+    const tileStates = collapsingTiles.map(tile => getCollapsingTileState(tile));
     const warningTiles = tileStates.filter(state => state.phase === 'warning');
     const collapsedTiles = tileStates.filter(state => state.phase === 'collapsed');
     const nextTileChange = Math.min(...tileStates.map(state => state.countdown));
-    const movingStates = levelFourMovingObstacles.map(obstacle => getMovingObstacleState(obstacle));
+    const movingStates = movingObstacles.map(obstacle => getMovingObstacleState(obstacle));
     const activeObstacles = movingStates.filter(state => state.phase === 'active').length;
     const nextObstacle = movingStates
-      .map((state, index) => ({ state, obstacle: levelFourMovingObstacles[index] }))
+      .map((state, index) => ({ state, obstacle: movingObstacles[index] }))
       .filter(item => item.state.phase === 'dormant' || item.state.phase === 'warning')
       .sort((a, b) => a.state.countdown - b.state.countdown)[0];
     const tileLabel = warningTiles.length > 0
@@ -1125,8 +1375,8 @@
   }
 
   function drawLevelFourSafeZones() {
-    if (level !== 4) return;
-    levelFourSafeZones.forEach(zone => {
+    if (level < 4) return;
+    getEnvironmentalSafeZones().forEach(zone => {
       ctx.save();
       ctx.fillStyle = 'rgba(77, 198, 180, .055)';
       ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
@@ -1144,8 +1394,8 @@
   }
 
   function drawCollapsingTiles(nowMs) {
-    if (level !== 4) return;
-    levelFourCollapsingTiles.forEach(tile => {
+    if (level < 4) return;
+    getCollapsingTiles().forEach(tile => {
       const state = getCollapsingTileState(tile);
       if (state.phase === 'safe') return;
       const warning = state.phase === 'warning';
@@ -1187,8 +1437,8 @@
   }
 
   function drawMovingObstacles(nowMs) {
-    if (level !== 4) return;
-    levelFourMovingObstacles.forEach(obstacle => {
+    if (level < 4) return;
+    getMovingObstacles().forEach(obstacle => {
       const state = getMovingObstacleState(obstacle);
       const deployWarning = state.phase === 'dormant'
         && state.countdown <= LEVEL_FOUR_OBSTACLE_WARNING_SECONDS;
@@ -1585,17 +1835,17 @@
       if (relays.every(item => item.synchronized)) {
         exitUnlocked = true;
         relayDeadlineMs = 0;
-        if (level === 4) {
+        if (level >= 4) {
           gamePhase = 'escape';
-          escapeDeadlineMs = nowMs + LEVEL_FOUR_ESCAPE_WINDOW_MS;
+          escapeDeadlineMs = nowMs + getEscapeWindowMs();
         } else {
           gamePhase = 'exit';
         }
         saveCheckpoint('EXIT');
         updateHud();
-        showToast(level === 4
-          ? 'ALL FOUR RELAYS SYNCHRONIZED · EXIT OPEN · ESCAPE NOW'
-          : 'ALL THREE RELAYS SYNCHRONIZED · KILN EXIT OPEN');
+        showToast(level >= 4
+          ? `ALL ${relays.length} RELAYS SYNCHRONIZED · EXIT OPEN · ESCAPE NOW`
+          : `ALL ${relays.length} RELAYS SYNCHRONIZED · KILN EXIT OPEN`);
       } else {
         saveCheckpoint(`RELAY ${relay.label}`);
         showToast(`${grade} · RELAY ${relay.label} SYNCHRONIZED`);
@@ -1604,8 +1854,8 @@
     }
 
     if (gamePhase === 'exit' || gamePhase === 'escape') {
-      showToast(level === 4
-        ? 'FORTRESS EXIT OPEN · REACH THE NORTH GATE BEFORE TIME RUNS OUT'
+      showToast(level >= 4
+        ? `${level === 5 ? 'FINAL KILN' : 'FORTRESS'} EXIT OPEN · REACH THE NORTH GATE BEFORE TIME RUNS OUT`
         : `THE KILN EXIT IS OPEN · HEAD ${level >= 2 ? 'NORTH' : 'SOUTH'}`);
       return;
     }
@@ -1872,7 +2122,7 @@
     ctx.fillRect(4, -9, 4, 2);
     ctx.restore();
 
-    if (level === 4) {
+    if (level >= 4) {
       const markerOffset = Math.hypot(shadow.x - secondaryShadow.x, shadow.y - secondaryShadow.y) <= 48 ? 18 : 0;
       ctx.save();
       ctx.textAlign = 'center';
@@ -1896,7 +2146,7 @@
       ctx.font = '8px "DM Mono", monospace';
       ctx.fillStyle = tutorial ? '#d6c3ff' : '#ff9bb1';
       ctx.fillText(
-        level === 4
+        level >= 4
           ? tutorial ? 'I · 3s REPLAY' : 'I · SHADOW NEAR'
           : tutorial ? 'SHADOW OBSERVING' : 'SHADOW NEAR',
         player.x,
@@ -1907,7 +2157,7 @@
   }
 
   function drawSecondaryShadow(nowMs) {
-    if (level !== 4) return;
+    if (level < 4) return;
     const tutorial = shadowTime < SHADOW_TUTORIAL_SECONDS;
     const pulse = .5 + Math.sin(nowMs / 230 + 1.4) * .5;
     const shadowDistance = Math.hypot(player.x - secondaryShadow.x, player.y - secondaryShadow.y);
@@ -2010,6 +2260,7 @@
   function drawScene() {
     const nowMs = performance.now();
     drawBackground();
+    if (level === 5) drawFinalKilnCore(nowMs);
     drawLevelFourSafeZones();
     drawThermalCracks(nowMs);
     drawCollapsingTiles(nowMs);
@@ -2055,21 +2306,25 @@
     scoreTotal.textContent = String(seals.length).padStart(2, '0');
     syncTotal.textContent = String(chronographNodes.length);
     relayTotal.textContent = String(relays.length);
-    const levelName = level === 4 ? 'THE CHRONOGRAPH FORTRESS'
+    const levelName = level === 5 ? 'THE FINAL KILN'
+      : level === 4 ? 'THE CHRONOGRAPH FORTRESS'
       : level === 3 ? 'THE SHADOW CHAMBER'
       : level === 2 ? 'THE BURNING PASSAGE' : 'THE FIRST FIRING';
-    const chapterRoman = level === 4 ? 'IV' : level === 3 ? 'III' : level === 2 ? 'II' : 'I';
+    const chapterRoman = level === 5 ? 'V' : level === 4 ? 'IV' : level === 3 ? 'III' : level === 2 ? 'II' : 'I';
     chapterNumber.textContent = String(level).padStart(2, '0');
     chapterName.textContent = levelName;
     chapterLabel.innerHTML = `<span class="live-dot"></span> CHAPTER ${chapterRoman} <b>/</b> ${levelName}`;
     roomCaption.textContent = levelName;
-    controlsCaption.innerHTML = level === 4
+    controlsCaption.innerHTML = level === 5
+      ? 'WASD / ARROWS MOVE <b>·</b> E SYNC FIVE LAPS &amp; TUNE RELAYS'
+      : level === 4
       ? 'WASD / ARROWS MOVE <b>·</b> E SYNC FOUR LAPS &amp; TUNE RELAYS'
       : level >= 2 ? 'WASD / ARROWS MOVE <b>·</b> E SYNC THREE HANDS &amp; TUNE RELAYS'
         : 'WASD / ARROWS MOVE <b>·</b> E SYNC BOTH NODES ON BEAT';
     hud.classList.toggle('level-two', level === 2);
     hud.classList.toggle('level-three', level === 3);
     hud.classList.toggle('level-four', level === 4);
+    hud.classList.toggle('level-five', level === 5);
     const relayChallengeActive = level >= 2 && gamePhase === 'relays';
     relayWindow.hidden = !relayChallengeActive;
     relaySequence.hidden = !relayChallengeActive;
@@ -2112,29 +2367,32 @@
     relayMeter.setAttribute('aria-label', `${relayCount} of ${relays.length} relays synchronized`);
     levelTimerLabel.hidden = level < 2;
     levelTimerValue.hidden = level < 2;
-    levelTimerLabel.textContent = level === 4 ? 'FORTRESS TIMER' : level === 3 ? 'CHAMBER TIMER' : 'PASSAGE TIMER';
+    levelTimerLabel.textContent = level === 5 ? 'KILN TIMER'
+      : level === 4 ? 'FORTRESS TIMER' : level === 3 ? 'CHAMBER TIMER' : 'PASSAGE TIMER';
     checkpointStatus.hidden = level < 3;
     shadowStatus.hidden = level < 3;
-    secondaryShadowStatus.hidden = level !== 4;
+    secondaryShadowStatus.hidden = level < 4;
     thermalStatus.hidden = level < 3;
-    environmentStatus.hidden = level !== 4;
-    floorStatus.hidden = level !== 4;
-    escapeStatus.hidden = level !== 4 || gamePhase !== 'escape';
+    environmentStatus.hidden = level < 4;
+    floorStatus.hidden = level < 4;
+    escapeStatus.hidden = level < 4 || gamePhase !== 'escape';
     if (escapeStatus.hidden) escapeStatus.classList.remove('urgent');
-    lapIndicators.hidden = level !== 4;
+    lapIndicators.hidden = level < 4;
   }
 
   function finish(won, reason = '') {
     mode = won ? 'won' : 'lost';
     hud.hidden = true;
     const levelComplete = won && level === 1;
-    const completionTitle = level === 4 ? 'Chronograph Fortress<br><em>breached.</em>'
+    const completionTitle = level === 5 ? 'The Final Kiln<br><em>mastered.</em>'
+      : level === 4 ? 'Chronograph Fortress<br><em>breached.</em>'
       : level === 3 ? 'Shadow Chamber<br><em>survived.</em>'
       : level === 2 ? 'Passage<br><em>conquered.</em>' : 'The kiln<br><em>remembers.</em>';
     document.getElementById('result-kicker').textContent = won && level >= 2 ? `LEVEL 0${level} VICTORY` : won ? `LEVEL ${level} COMPLETE` : 'THE EMBERS FADE';
     document.getElementById('result-title').innerHTML = won ? completionTitle : 'Ashes<br><em>and echoes.</em>';
     document.getElementById('result-copy').textContent = won
-      ? level === 4 ? 'All four lap hands and staggered relays are aligned. You reached the north gate before the escape window closed.'
+      ? level === 5 ? 'All five lap hands and staggered relays are aligned. You survived the final kiln and reached the north gate.'
+        : level === 4 ? 'All four lap hands and staggered relays are aligned. You reached the north gate before the escape window closed.'
         : level === 3 ? 'The three chronograph nodes and all relays are aligned. You survived the shadow and thermal cracks.'
           : level === 2 ? 'All three relays are aligned. You escaped the Burning Passage and opened the way to the next chapter.'
             : 'Both staggered relays are in phase. The south kiln gate stands open.'
@@ -2202,7 +2460,7 @@
     player.health = player.maxHealth;
     player.score = checkpoint.score;
     player.facing = checkpoint.facing;
-    player.invulnerable = level === 4 ? 1.5 : 0;
+    player.invulnerable = level >= 4 ? 1.5 : 0;
     player.walk = 0;
     seals.forEach((seal, index) => { seal.collected = checkpoint.collectedSeals[index]; });
     chronographNodes.forEach((node, index) => {
@@ -2223,9 +2481,9 @@
     beatEpoch = nowMs;
     levelDeadlineMs = nowMs + getLevelTimeLimitMs();
     relayDeadlineMs = gamePhase === 'relays' ? nowMs + getRelayWindowMs() : 0;
-    escapeDeadlineMs = gamePhase === 'escape' ? nowMs + LEVEL_FOUR_ESCAPE_WINDOW_MS : 0;
+    escapeDeadlineMs = gamePhase === 'escape' ? nowMs + getEscapeWindowMs() : 0;
     damageTimer = 0;
-    if (level !== 4) thermalHazardTime = 0;
+    if (level < 4) thermalHazardTime = 0;
     shadowTime = 0;
     shadow.x = player.x;
     shadow.y = player.y;
@@ -2237,7 +2495,7 @@
     secondaryShadow.y = player.y;
     secondaryShadow.facing = player.facing;
     secondaryShadowTrail.length = 0;
-    if (level === 4) {
+    if (level >= 4) {
       secondaryShadowTrail.push({ time: -SECONDARY_SHADOW_TRAIL_DELAY_SECONDS, x: player.x, y: player.y });
       secondaryShadowTrail.push({ time: 0, x: player.x, y: player.y });
     }
@@ -2273,9 +2531,9 @@
     hud.hidden = true;
     mode = 'chapter5';
     chapterNumber.textContent = '05';
-    chapterName.textContent = 'BEYOND THE FORTRESS';
-    chapterLabel.innerHTML = '<span class="live-dot"></span> CHAPTER V <b>/</b> BEYOND THE FORTRESS';
-    roomCaption.textContent = 'CHAPTER V · BEYOND THE FORTRESS';
+    chapterName.textContent = 'THE FINAL KILN';
+    chapterLabel.innerHTML = '<span class="live-dot"></span> CHAPTER V <b>/</b> THE FINAL KILN';
+    roomCaption.textContent = 'CHAPTER V · THE FINAL KILN';
   }
 
   function configureLevel(levelNumber) {
@@ -2305,6 +2563,14 @@
       chronographNodes = levelFourNodes;
       relays = levelFourRelays;
       kilnExit = levelFourExit;
+    } else if (level === 5) {
+      walls = levelFiveWalls;
+      obstacles = levelFiveObstacles;
+      heatZones = [];
+      seals = levelFiveSeals;
+      chronographNodes = levelFiveNodes;
+      relays = levelFiveRelays;
+      kilnExit = levelFiveExit;
     } else {
       walls = levelOneWalls;
       obstacles = levelOneObstacles;
@@ -2354,7 +2620,7 @@
     if (level >= 3) {
       shadowTrail.push({ time: -SHADOW_TRAIL_DELAY_SECONDS, x: player.x, y: player.y });
       shadowTrail.push({ time: 0, x: player.x, y: player.y });
-      if (level === 4) {
+      if (level >= 4) {
         secondaryShadowTrail.push({ time: -SECONDARY_SHADOW_TRAIL_DELAY_SECONDS, x: player.x, y: player.y });
         secondaryShadowTrail.push({ time: 0, x: player.x, y: player.y });
       }
@@ -2370,7 +2636,9 @@
     beatEpoch = performance.now();
     levelDeadlineMs = level >= 2 ? beatEpoch + getLevelTimeLimitMs() : 0;
     enterGameplay();
-    showToast(level === 4
+    showToast(level === 5
+      ? 'FINAL KILN IGNITED · FIVE-LAP MASTER BEAT · TWO SHADOWS + THERMAL LIVE'
+      : level === 4
       ? 'FORTRESS ONLINE · ALIGN FOUR LAPS · SHADOW + THERMAL LIVE'
       : level === 3 ? 'SHADOW TUTORIAL · SAFE FOR 10 SECONDS · KEEP MOVING'
         : level === 2 ? 'FIND FIVE EMBERS · SYNC THREE CHRONOGRAPH HANDS' : 'FIND THE FIVE KILN SEALS');
@@ -2435,7 +2703,8 @@
         if (seals.every(item => item.collected)) {
           gamePhase = 'chronograph';
           saveCheckpoint('EMBER CIRCUIT');
-          showToast(level === 4 ? 'EMBER CIRCUIT COMPLETE · ALIGN FOUR CHRONOGRAPH LAPS'
+          showToast(level === 5 ? 'EMBER CIRCUIT COMPLETE · ALIGN FIVE CHRONOGRAPH LAPS'
+            : level === 4 ? 'EMBER CIRCUIT COMPLETE · ALIGN FOUR CHRONOGRAPH LAPS'
             : level >= 2 ? 'EMBER CIRCUIT COMPLETE · SYNC THREE STAGGERED HANDS'
               : 'SEALS COMPLETE · SYNC BOTH CHRONOGRAPH DIALS');
         }
@@ -2449,17 +2718,17 @@
     const touchingMovingThermalCrack = level >= 3 && !inEnvironmentalSafeZone && getMovingThermalCracks().some(crack =>
       getMovingThermalCrackPhase(crack) === 'active' && overlaps(box, getMovingThermalCrackBounds(crack))
     );
-    const touchingCollapsingTile = level === 4 && !inEnvironmentalSafeZone && levelFourCollapsingTiles.some(tile =>
+    const touchingCollapsingTile = level >= 4 && !inEnvironmentalSafeZone && getCollapsingTiles().some(tile =>
       getCollapsingTileState(tile).phase === 'collapsed' && overlaps(box, tile)
     );
-    const touchingMovingObstacle = level === 4 && !inEnvironmentalSafeZone && levelFourMovingObstacles.some(obstacle => {
+    const touchingMovingObstacle = level >= 4 && !inEnvironmentalSafeZone && getMovingObstacles().some(obstacle => {
       const state = getMovingObstacleState(obstacle);
       return state.phase === 'active' && overlaps(box, getMovingObstacleBounds(obstacle, state));
     });
     const shadowActive = level >= 3 && shadowTime >= SHADOW_TUTORIAL_SECONDS;
     const touchingPrimaryShadow = shadowActive
       && Math.hypot(player.x - shadow.x, player.y - shadow.y) <= SHADOW_COLLISION_DISTANCE;
-    const touchingSecondaryShadow = level === 4 && shadowActive
+    const touchingSecondaryShadow = level >= 4 && shadowActive
       && Math.hypot(player.x - secondaryShadow.x, player.y - secondaryShadow.y) <= SHADOW_COLLISION_DISTANCE;
     const touchingShadow = touchingPrimaryShadow || touchingSecondaryShadow;
     const inHeat = heatZones.some(zone => overlaps(box, zone)) || touchingThermalCrack
@@ -2472,11 +2741,11 @@
         player.health -= 1;
         player.invulnerable = 1.1;
         updateHud();
-        const shadowHitMessage = level === 4
+        const shadowHitMessage = level >= 4
           ? touchingPrimaryShadow && touchingSecondaryShadow ? 'BOTH SHADOWS CAUGHT YOU · KEEP MOVING'
             : touchingSecondaryShadow ? 'SHADOW II CAUGHT YOU · KEEP MOVING' : 'SHADOW I CAUGHT YOU · KEEP MOVING'
           : 'THE SHADOW CAUGHT YOU · KEEP MOVING';
-        const shadowDeathReason = level === 4
+        const shadowDeathReason = level >= 4
           ? touchingPrimaryShadow && touchingSecondaryShadow ? 'Both shadows caught you. Keep moving and use the warnings to stay ahead.'
             : touchingSecondaryShadow ? 'Shadow II caught you. Keep moving and use the warning to stay ahead.'
               : 'Shadow I caught you. Keep moving and use the warning to stay ahead.'
@@ -2566,6 +2835,10 @@
   });
   document.getElementById('start-level4-button').addEventListener('click', () => {
     configureLevel(4);
+    startGame();
+  });
+  document.getElementById('start-level5-button').addEventListener('click', () => {
+    configureLevel(5);
     startGame();
   });
   document.getElementById('return-to-title-button').addEventListener('click', () => {
