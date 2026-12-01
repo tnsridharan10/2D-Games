@@ -22,6 +22,10 @@
   const checkpointStatus = document.getElementById('checkpoint-status');
   const shadowStatus = document.getElementById('shadow-status');
   const secondaryShadowStatus = document.getElementById('secondary-shadow-status');
+  const shadowMasterHud = document.getElementById('shadow-master-hud');
+  const shadowMasterHealthBar = document.getElementById('shadow-master-health-bar');
+  const shadowMasterHealthValue = document.getElementById('shadow-master-health-value');
+  const shadowMasterPhase = document.getElementById('shadow-master-phase');
   const thermalStatus = document.getElementById('thermal-status');
   const environmentStatus = document.getElementById('environment-status');
   const floorStatus = document.getElementById('floor-status');
@@ -423,9 +427,17 @@
   const SHADOW_TUTORIAL_SECONDS = 10;
   const SHADOW_TRAIL_DELAY_SECONDS = 3;
   const SECONDARY_SHADOW_TRAIL_DELAY_SECONDS = 5;
+  const SHADOW_MASTER_WAKE_SECONDS = 22;
   const SHADOW_TRAIL_VISUAL_SECONDS = 1.2;
   const SHADOW_WARNING_DISTANCE = 190;
   const SHADOW_COLLISION_DISTANCE = 23;
+  const SHADOW_MASTER_MAX_HEALTH = 10;
+  const SHADOW_MASTER_BODY_COLLISION_RADIUS = 30;
+  const SHADOW_MASTER_ATTACK_PATTERNS = ['CROWN PULSE', 'ECHO SWEEP', 'TRIAD NOVA'];
+  const SHADOW_MASTER_ATTACK_WARNING_SECONDS = 1.25;
+  const SHADOW_MASTER_ATTACK_SECONDS = 1.15;
+  const SHADOW_MASTER_CYCLE_SECONDS = [10.5, 8.25, 6.6];
+  const SHADOW_MASTER_EXPOSED_SECONDS = [4.5, 3.4, 2.7];
 
   let level = 1;
   let walls = levelOneWalls;
@@ -439,6 +451,11 @@
   const player = { x: 480, y: 336, w: 25, h: 29, speed: 184, health: 3, maxHealth: 3, score: 0, invulnerable: 0, facing: 1, walk: 0 };
   const shadow = { x: 480, y: 78, facing: 1 };
   const secondaryShadow = { x: 480, y: 78, facing: 1 };
+  const shadowMaster = {
+    health: SHADOW_MASTER_MAX_HEALTH,
+    damageFlashUntil: 0,
+    defeatedAt: 0
+  };
   const shadowTrail = [];
   const secondaryShadowTrail = [];
   let mode = 'title';
@@ -638,6 +655,10 @@
     return trail[trail.length - 1];
   }
 
+  function getShadowActivationSeconds() {
+    return level === 5 ? SHADOW_MASTER_WAKE_SECONDS : SHADOW_TUTORIAL_SECONDS;
+  }
+
   function updateShadow(dt) {
     if (level < 3) return;
     shadowTime += dt;
@@ -654,15 +675,20 @@
     if (Math.abs(shadow.x - previousX) > .01) shadow.facing = Math.sign(shadow.x - previousX);
 
     const shadowDistance = Math.hypot(player.x - shadow.x, player.y - shadow.y);
-    const safeSeconds = Math.max(0, Math.ceil(SHADOW_TUTORIAL_SECONDS - shadowTime));
-    shadowStatus.textContent = level >= 4
+    const activationSeconds = getShadowActivationSeconds();
+    const safeSeconds = Math.max(0, Math.ceil(activationSeconds - shadowTime));
+    shadowStatus.textContent = level === 5
+      ? shadowTime < activationSeconds
+        ? `SHADOW MASTER · 3s REPLAY · ${safeSeconds}s SAFE`
+        : shadowDistance <= SHADOW_WARNING_DISTANCE ? 'SHADOW MASTER · WARNING NEAR' : 'SHADOW MASTER · REPLAYING ROUTE'
+      : level >= 4
       ? shadowTime < SHADOW_TUTORIAL_SECONDS
         ? `SHADOW I · 3s REPLAY · ${safeSeconds}s SAFE`
         : shadowDistance <= SHADOW_WARNING_DISTANCE ? 'SHADOW I · WARNING NEAR' : 'SHADOW I · TRACKING'
       : shadowTime < SHADOW_TUTORIAL_SECONDS
         ? `SHADOW TUTORIAL · ${safeSeconds}s SAFE`
         : shadowDistance <= SHADOW_WARNING_DISTANCE ? 'WARNING · SHADOW NEAR' : 'SHADOW TRACKING';
-    shadowStatus.classList.toggle('urgent', shadowTime >= SHADOW_TUTORIAL_SECONDS && shadowDistance <= SHADOW_WARNING_DISTANCE);
+    shadowStatus.classList.toggle('urgent', shadowTime >= activationSeconds && shadowDistance <= SHADOW_WARNING_DISTANCE);
 
     if (level < 4) return;
     secondaryShadowTrail.push({ time: shadowTime, x: player.x, y: player.y });
@@ -683,13 +709,154 @@
     }
 
     const secondaryShadowDistance = Math.hypot(player.x - secondaryShadow.x, player.y - secondaryShadow.y);
-    secondaryShadowStatus.textContent = shadowTime < SHADOW_TUTORIAL_SECONDS
+    secondaryShadowStatus.textContent = shadowTime < activationSeconds
       ? `SHADOW II · 5s REPLAY · ${safeSeconds}s SAFE`
       : secondaryShadowDistance <= SHADOW_WARNING_DISTANCE ? 'SHADOW II · WARNING NEAR' : 'SHADOW II · TRACKING';
     secondaryShadowStatus.classList.toggle(
       'urgent',
-      shadowTime >= SHADOW_TUTORIAL_SECONDS && secondaryShadowDistance <= SHADOW_WARNING_DISTANCE
+      shadowTime >= activationSeconds && secondaryShadowDistance <= SHADOW_WARNING_DISTANCE
     );
+  }
+
+  function getShadowMasterAttackState() {
+    if (level !== 5) return { phase: 'inactive', patternIndex: 0, pressureStage: 0, phaseProgress: 0, phaseRemaining: 0 };
+    if (shadowMaster.health <= 0) return { phase: 'defeated', patternIndex: 0, pressureStage: 0, phaseProgress: 1, phaseRemaining: 0 };
+    if (shadowTime < getShadowActivationSeconds()) {
+      return {
+        phase: 'awakening',
+        patternIndex: 0,
+        pressureStage: 0,
+        phaseProgress: 0,
+        phaseRemaining: getShadowActivationSeconds() - shadowTime
+      };
+    }
+
+    const pressureStage = shadowMaster.health <= 3 ? 2 : shadowMaster.health <= 6 ? 1 : 0;
+    const cycleDuration = SHADOW_MASTER_CYCLE_SECONDS[pressureStage];
+    const elapsed = shadowTime - getShadowActivationSeconds();
+    const cycleIndex = Math.floor(elapsed / cycleDuration);
+    const cyclePhase = elapsed % cycleDuration;
+    const warningEnd = SHADOW_MASTER_ATTACK_WARNING_SECONDS;
+    const attackEnd = warningEnd + SHADOW_MASTER_ATTACK_SECONDS;
+    const exposedEnd = attackEnd + SHADOW_MASTER_EXPOSED_SECONDS[pressureStage];
+    let phase;
+    let phaseProgress;
+    let phaseRemaining;
+
+    if (cyclePhase < warningEnd) {
+      phase = 'warning';
+      phaseProgress = cyclePhase / warningEnd;
+      phaseRemaining = warningEnd - cyclePhase;
+    } else if (cyclePhase < attackEnd) {
+      phase = 'attack';
+      phaseProgress = (cyclePhase - warningEnd) / SHADOW_MASTER_ATTACK_SECONDS;
+      phaseRemaining = attackEnd - cyclePhase;
+    } else if (cyclePhase < exposedEnd) {
+      phase = 'exposed';
+      phaseProgress = (cyclePhase - attackEnd) / SHADOW_MASTER_EXPOSED_SECONDS[pressureStage];
+      phaseRemaining = exposedEnd - cyclePhase;
+    } else {
+      phase = 'cooldown';
+      phaseProgress = (cyclePhase - exposedEnd) / (cycleDuration - exposedEnd);
+      phaseRemaining = cycleDuration - cyclePhase;
+    }
+
+    return {
+      phase,
+      phaseProgress,
+      phaseRemaining,
+      patternIndex: cycleIndex % SHADOW_MASTER_ATTACK_PATTERNS.length,
+      cycleIndex,
+      pressureStage
+    };
+  }
+
+  function getShadowMasterSweepSegment() {
+    const delayedTime = shadowTime - SHADOW_TRAIL_DELAY_SECONDS;
+    return {
+      start: getShadowTrailPosition(shadowTrail, delayedTime - 1.05),
+      end: getShadowTrailPosition(shadowTrail, delayedTime + .12)
+    };
+  }
+
+  function getShadowMasterNovaBolts(state = getShadowMasterAttackState()) {
+    const rotation = shadowTime * .56 + state.cycleIndex * .31;
+    return [0, 1, 2].map(index => {
+      const angle = rotation + index * Math.PI * 2 / 3;
+      return {
+        x: shadow.x + Math.cos(angle) * 78,
+        y: shadow.y + Math.sin(angle) * 62
+      };
+    });
+  }
+
+  function distanceToSegment(x, y, start, end) {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const segmentLengthSquared = dx * dx + dy * dy;
+    if (segmentLengthSquared === 0) return Math.hypot(x - start.x, y - start.y);
+    const projection = Math.max(0, Math.min(1, ((x - start.x) * dx + (y - start.y) * dy) / segmentLengthSquared));
+    return Math.hypot(x - (start.x + projection * dx), y - (start.y + projection * dy));
+  }
+
+  function isShadowMasterAttackCollision(x, y, state = getShadowMasterAttackState()) {
+    if (level !== 5 || state.phase !== 'attack') return false;
+    if (state.patternIndex === 0) {
+      const radius = 30 + state.phaseProgress * 104;
+      return Math.abs(Math.hypot(x - shadow.x, y - shadow.y) - radius) <= 20;
+    }
+    if (state.patternIndex === 1) {
+      const segment = getShadowMasterSweepSegment();
+      return distanceToSegment(x, y, segment.start, segment.end) <= 24;
+    }
+    return getShadowMasterNovaBolts(state).some(bolt => Math.hypot(x - bolt.x, y - bolt.y) <= 30);
+  }
+
+  function damageShadowMasterWithSync() {
+    if (level !== 5 || shadowMaster.health <= 0) {
+      return { damage: 0, exposed: false, defeated: shadowMaster.health <= 0 };
+    }
+    const exposed = getShadowMasterAttackState().phase === 'exposed';
+    const damage = exposed ? 2 : 1;
+    shadowMaster.health = Math.max(0, shadowMaster.health - damage);
+    shadowMaster.damageFlashUntil = performance.now() + 520;
+    if (shadowMaster.health === 0) shadowMaster.defeatedAt = performance.now();
+    return { damage, exposed, defeated: shadowMaster.health === 0 };
+  }
+
+  function getShadowMasterSyncFeedback(pulse) {
+    if (level !== 5) return '';
+    if (pulse.defeated) return ' · SHADOW MASTER BANISHED';
+    return pulse.exposed
+      ? ` · CORE EXPOSED · ${pulse.damage} DAMAGE`
+      : ` · MASTER STRUCK · ${pulse.damage} DAMAGE`;
+  }
+
+  function updateShadowMasterHud() {
+    shadowMasterHud.hidden = level !== 5;
+    if (level !== 5) return;
+    const state = getShadowMasterAttackState();
+    const healthRatio = shadowMaster.health / SHADOW_MASTER_MAX_HEALTH;
+    shadowMasterHud.classList.toggle('critical', healthRatio <= .3);
+    shadowMasterHealthBar.style.width = `${healthRatio * 100}%`;
+    shadowMasterHealthBar.parentElement.setAttribute('aria-valuenow', String(shadowMaster.health));
+    shadowMasterHealthValue.textContent = `${shadowMaster.health} / ${SHADOW_MASTER_MAX_HEALTH}`;
+    shadowMasterPhase.classList.toggle('warning', state.phase === 'warning' || state.phase === 'attack');
+    shadowMasterPhase.classList.toggle('exposed', state.phase === 'exposed');
+    shadowMasterPhase.classList.toggle('defeated', state.phase === 'defeated');
+    if (state.phase === 'awakening') {
+      shadowMasterPhase.textContent = `AWAKENING · ${state.phaseRemaining.toFixed(1)}s SAFE`;
+    } else if (state.phase === 'warning') {
+      shadowMasterPhase.textContent = `${SHADOW_MASTER_ATTACK_PATTERNS[state.patternIndex]} · WARNING ${state.phaseRemaining.toFixed(1)}s`;
+    } else if (state.phase === 'attack') {
+      shadowMasterPhase.textContent = `${SHADOW_MASTER_ATTACK_PATTERNS[state.patternIndex]} · STRIKE`;
+    } else if (state.phase === 'exposed') {
+      shadowMasterPhase.textContent = `CORE EXPOSED · SYNC DAMAGE ×2 · ${state.phaseRemaining.toFixed(1)}s`;
+    } else if (state.phase === 'defeated') {
+      shadowMasterPhase.textContent = 'BANISHED · THE ECHO FALLS SILENT';
+    } else {
+      shadowMasterPhase.textContent = `SAFE · PRESSURE ${state.pressureStage + 1}`;
+    }
   }
 
   function roundedRect(x, y, w, h, radius, fill, stroke) {
@@ -1831,6 +1998,8 @@
       relay.activatedAt = nowMs;
       relay.feedbackUntil = nowMs + 1000;
       playTimingTone(grade);
+      const bossPulse = damageShadowMasterWithSync();
+      const bossFeedback = getShadowMasterSyncFeedback(bossPulse);
       updateHud();
       if (relays.every(item => item.synchronized)) {
         exitUnlocked = true;
@@ -1843,12 +2012,12 @@
         }
         saveCheckpoint('EXIT');
         updateHud();
-        showToast(level >= 4
+        showToast(`${level >= 4
           ? `ALL ${relays.length} RELAYS SYNCHRONIZED · EXIT OPEN · ESCAPE NOW`
-          : `ALL ${relays.length} RELAYS SYNCHRONIZED · KILN EXIT OPEN`);
+          : `ALL ${relays.length} RELAYS SYNCHRONIZED · KILN EXIT OPEN`}${bossFeedback}`);
       } else {
         saveCheckpoint(`RELAY ${relay.label}`);
-        showToast(`${grade} · RELAY ${relay.label} SYNCHRONIZED`);
+        showToast(`${grade} · RELAY ${relay.label} SYNCHRONIZED${bossFeedback}`);
       }
       return;
     }
@@ -1890,15 +2059,17 @@
     nearestNode.synchronized = true;
     nearestNode.feedbackUntil = nowMs + 1000;
     playTimingTone(grade);
+    const bossPulse = damageShadowMasterWithSync();
+    const bossFeedback = getShadowMasterSyncFeedback(bossPulse);
     updateHud();
     if (chronographNodes.every(node => node.synchronized)) {
       gamePhase = 'relays';
       relayDeadlineMs = level >= 2 ? nowMs + getRelayWindowMs() : 0;
       saveCheckpoint('CHRONOGRAPH');
       updateHud();
-      showToast(`CHRONOGRAPH LOCKED · TUNE ${relays.length} STAGGERED RELAYS`);
+      showToast(`CHRONOGRAPH LOCKED · TUNE ${relays.length} STAGGERED RELAYS${bossFeedback}`);
     } else {
-      showToast(`${grade} · ${nearestNode.label} NODE SYNCED`);
+      showToast(`${grade} · ${nearestNode.label} NODE SYNCED${bossFeedback}`);
     }
   }
 
@@ -2076,7 +2247,7 @@
   }
 
   function drawShadow(nowMs) {
-    if (level < 3) return;
+    if (level < 3 || level === 5) return;
     const tutorial = shadowTime < SHADOW_TUTORIAL_SECONDS;
     const pulse = .5 + Math.sin(nowMs / 170) * .5;
     const shadowDistance = Math.hypot(player.x - shadow.x, player.y - shadow.y);
@@ -2156,9 +2327,193 @@
     }
   }
 
+  function drawShadowMasterAttack(state, nowMs) {
+    if (state.phase !== 'warning' && state.phase !== 'attack') return;
+    const warning = state.phase === 'warning';
+    const color = warning ? '#ffc579' : '#ff555f';
+    const pulse = .5 + Math.sin(nowMs / 90) * .5;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = warning ? 'rgba(255, 171, 90, .12)' : 'rgba(255, 61, 71, .18)';
+    ctx.shadowColor = color;
+    ctx.shadowBlur = warning ? 8 + pulse * 8 : 15 + pulse * 12;
+    ctx.lineCap = 'round';
+
+    if (state.patternIndex === 0) {
+      if (warning) {
+        ctx.setLineDash([5, 6]);
+        [52, 88, 124].forEach(radius => {
+          ctx.beginPath();
+          ctx.arc(shadow.x, shadow.y, radius, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+      } else {
+        const radius = 30 + state.phaseProgress * 104;
+        ctx.lineWidth = 9;
+        ctx.globalAlpha = .45 + pulse * .35;
+        ctx.beginPath();
+        ctx.arc(shadow.x, shadow.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = .95;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(shadow.x, shadow.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    } else if (state.patternIndex === 1) {
+      const segment = getShadowMasterSweepSegment();
+      ctx.setLineDash(warning ? [7, 6] : []);
+      ctx.lineWidth = warning ? 7 : 13 + pulse * 4;
+      ctx.beginPath();
+      ctx.moveTo(segment.start.x, segment.start.y);
+      ctx.lineTo(segment.end.x, segment.end.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(segment.start.x, segment.start.y);
+      ctx.lineTo(segment.end.x, segment.end.y);
+      ctx.stroke();
+    } else {
+      getShadowMasterNovaBolts(state).forEach(bolt => {
+        ctx.beginPath();
+        ctx.arc(bolt.x, bolt.y, warning ? 19 + pulse * 4 : 15 + pulse * 4, 0, Math.PI * 2);
+        if (warning) ctx.stroke();
+        else ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(bolt.x, bolt.y, 26 + pulse * 4, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+    }
+
+    ctx.setLineDash([]);
+    ctx.textAlign = 'center';
+    ctx.font = '7px "DM Mono", monospace';
+    ctx.fillStyle = warning ? '#ffe0ae' : '#ffb2a1';
+    ctx.fillText(
+      warning
+        ? `${SHADOW_MASTER_ATTACK_PATTERNS[state.patternIndex]} · ${state.phaseRemaining.toFixed(1)}s`
+        : SHADOW_MASTER_ATTACK_PATTERNS[state.patternIndex],
+      shadow.x,
+      shadow.y - 62 - pulse * 3
+    );
+    ctx.restore();
+  }
+
+  function drawShadowMaster(nowMs) {
+    if (level !== 5) return;
+    const state = getShadowMasterAttackState();
+    drawShadowMasterAttack(state, nowMs);
+    if (state.phase === 'defeated' && nowMs - shadowMaster.defeatedAt > 1350) return;
+
+    const tutorial = state.phase === 'awakening';
+    const pulse = .5 + Math.sin(nowMs / 145) * .5;
+    const warning = state.phase === 'warning' || state.phase === 'attack';
+    const exposed = state.phase === 'exposed';
+    const struck = nowMs < shadowMaster.damageFlashUntil;
+    const defeatFade = state.phase === 'defeated'
+      ? Math.max(0, 1 - (nowMs - shadowMaster.defeatedAt) / 1350)
+      : 1;
+    const bob = Math.sin(nowMs / 260) * 2.5;
+    const color = struck ? '#fff1cc' : exposed ? '#8df1d0' : warning ? '#ff5967' : '#d78be7';
+    const delayedTime = shadowTime - SHADOW_TRAIL_DELAY_SECONDS;
+
+    ctx.save();
+    for (let age = SHADOW_TRAIL_VISUAL_SECONDS; age > 0; age -= .12) {
+      const position = getShadowTrailPosition(shadowTrail, delayedTime - age);
+      ctx.globalAlpha = (tutorial ? .025 : .035) + (SHADOW_TRAIL_VISUAL_SECONDS - age) / SHADOW_TRAIL_VISUAL_SECONDS * .12;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(position.x, position.y, 8 + age * 5, 4 + age * 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.translate(shadow.x, shadow.y + bob);
+    ctx.scale(shadow.facing, 1);
+    ctx.scale(struck ? 1.08 : 1, struck ? .94 : 1);
+    ctx.globalAlpha = (tutorial ? .34 : .92) * defeatFade;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = (tutorial ? 15 : 25) + pulse * 17;
+    ctx.fillStyle = 'rgba(12, 7, 22, .97)';
+    ctx.beginPath();
+    ctx.ellipse(0, 3, 43 + pulse * 2, 48 + pulse * 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const armLift = warning ? -12 - pulse * 14 : state.phase === 'attack' ? 18 + pulse * 16 : Math.sin(nowMs / 190) * 9;
+    ctx.lineWidth = 13;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(15, 8, 24, .98)';
+    ctx.beginPath();
+    ctx.moveTo(-26, -16);
+    ctx.quadraticCurveTo(-50, -2 + armLift, -43 - pulse * 5, 24);
+    ctx.moveTo(26, -16);
+    ctx.quadraticCurveTo(50, -2 + armLift, 43 + pulse * 5, 24);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(22, 10, 31, .99)';
+    ctx.beginPath();
+    ctx.moveTo(-34, -22);
+    ctx.lineTo(-45, -54 - pulse * 3);
+    ctx.lineTo(-23, -42);
+    ctx.lineTo(-10, -70);
+    ctx.lineTo(0, -48);
+    ctx.lineTo(14, -72 - pulse * 2);
+    ctx.lineTo(24, -42);
+    ctx.lineTo(44, -55 - pulse * 3);
+    ctx.lineTo(34, -18);
+    ctx.lineTo(30, 30);
+    ctx.quadraticCurveTo(0, 49, -30, 30);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = warning ? 'rgba(255, 112, 111, .88)' : exposed ? 'rgba(141, 241, 208, .94)' : 'rgba(209, 137, 226, .82)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.shadowBlur = 13 + pulse * 9;
+    ctx.fillStyle = warning ? '#ff9b7f' : exposed ? '#c1ffe9' : '#f2b1ff';
+    ctx.beginPath();
+    ctx.moveTo(-18, -27);
+    ctx.lineTo(-8, -23);
+    ctx.lineTo(-4, -15);
+    ctx.lineTo(-16, -18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(18, -27);
+    ctx.lineTo(8, -23);
+    ctx.lineTo(4, -15);
+    ctx.lineTo(16, -18);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.shadowBlur = 19 + pulse * 10;
+    ctx.fillStyle = warning ? '#ff554f' : exposed ? '#8dffd4' : '#b56cff';
+    ctx.beginPath();
+    ctx.moveTo(0, -5 - pulse * 2);
+    ctx.lineTo(12, 8);
+    ctx.lineTo(0, 24 + pulse * 2);
+    ctx.lineTo(-12, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    if (exposed) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(141, 241, 208, ${.25 + pulse * .22})`;
+      ctx.shadowColor = '#8df1d0';
+      ctx.shadowBlur = 15;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(shadow.x, shadow.y, 59 + pulse * 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function drawSecondaryShadow(nowMs) {
     if (level < 4) return;
-    const tutorial = shadowTime < SHADOW_TUTORIAL_SECONDS;
+    const tutorial = shadowTime < getShadowActivationSeconds();
     const pulse = .5 + Math.sin(nowMs / 230 + 1.4) * .5;
     const shadowDistance = Math.hypot(player.x - secondaryShadow.x, player.y - secondaryShadow.y);
     const approaching = shadowDistance <= SHADOW_WARNING_DISTANCE;
@@ -2271,7 +2626,8 @@
     drawRelays(nowMs);
     drawKilnExit(nowMs);
     seals.forEach(drawSeal);
-    drawShadow(nowMs);
+    if (level === 5) drawShadowMaster(nowMs);
+    else drawShadow(nowMs);
     drawSecondaryShadow(nowMs);
     drawPlayer();
     drawInteractionPrompt(nowMs);
@@ -2378,6 +2734,7 @@
     escapeStatus.hidden = level < 4 || gamePhase !== 'escape';
     if (escapeStatus.hidden) escapeStatus.classList.remove('urgent');
     lapIndicators.hidden = level < 4;
+    updateShadowMasterHud();
   }
 
   function finish(won, reason = '') {
@@ -2427,7 +2784,8 @@
       synchronizedRelays: relays.map(relay => ({
         synchronized: relay.synchronized,
         activatedAt: relay.activatedAt
-      }))
+      })),
+      shadowMasterHealth: level === 5 ? shadowMaster.health : null
     };
     checkpointStatus.textContent = `CHECKPOINT · ${label}`;
   }
@@ -2458,6 +2816,13 @@
     player.y = checkpoint.y;
     player.maxHealth = 5;
     player.health = player.maxHealth;
+    if (level === 5) {
+      shadowMaster.health = typeof checkpoint.shadowMasterHealth === 'number'
+        ? checkpoint.shadowMasterHealth
+        : SHADOW_MASTER_MAX_HEALTH;
+      shadowMaster.damageFlashUntil = 0;
+      shadowMaster.defeatedAt = 0;
+    }
     player.score = checkpoint.score;
     player.facing = checkpoint.facing;
     player.invulnerable = level >= 4 ? 1.5 : 0;
@@ -2607,6 +2972,9 @@
     escapeDeadlineMs = 0;
     levelDeadlineMs = 0;
     damageTimer = 0;
+    shadowMaster.health = SHADOW_MASTER_MAX_HEALTH;
+    shadowMaster.damageFlashUntil = 0;
+    shadowMaster.defeatedAt = 0;
     thermalHazardTime = 0;
     shadowTime = 0;
     shadow.x = player.x;
@@ -2637,7 +3005,7 @@
     levelDeadlineMs = level >= 2 ? beatEpoch + getLevelTimeLimitMs() : 0;
     enterGameplay();
     showToast(level === 5
-      ? 'FINAL KILN IGNITED · FIVE-LAP MASTER BEAT · TWO SHADOWS + THERMAL LIVE'
+      ? 'FINAL KILN IGNITED · MASTER AWAKENS IN 22s · THERMAL LIVE'
       : level === 4
       ? 'FORTRESS ONLINE · ALIGN FOUR LAPS · SHADOW + THERMAL LIVE'
       : level === 3 ? 'SHADOW TUTORIAL · SAFE FOR 10 SECONDS · KEEP MOVING'
@@ -2694,6 +3062,7 @@
 
     const box = { x: player.x - player.w / 2, y: player.y - player.h / 2, w: player.w, h: player.h };
     updateShadow(dt);
+    updateShadowMasterHud();
     seals.forEach(seal => {
       if (!seal.collected && Math.hypot(player.x - seal.x, player.y - seal.y) < 23) {
         seal.collected = true;
@@ -2725,12 +3094,17 @@
       const state = getMovingObstacleState(obstacle);
       return state.phase === 'active' && overlaps(box, getMovingObstacleBounds(obstacle, state));
     });
-    const shadowActive = level >= 3 && shadowTime >= SHADOW_TUTORIAL_SECONDS;
+    const shadowActive = level >= 3 && shadowTime >= getShadowActivationSeconds();
+    const shadowMasterAttackState = getShadowMasterAttackState();
     const touchingPrimaryShadow = shadowActive
-      && Math.hypot(player.x - shadow.x, player.y - shadow.y) <= SHADOW_COLLISION_DISTANCE;
+      && (level !== 5 || shadowMaster.health > 0)
+      && Math.hypot(player.x - shadow.x, player.y - shadow.y)
+        <= (level === 5 ? SHADOW_MASTER_BODY_COLLISION_RADIUS : SHADOW_COLLISION_DISTANCE);
     const touchingSecondaryShadow = level >= 4 && shadowActive
       && Math.hypot(player.x - secondaryShadow.x, player.y - secondaryShadow.y) <= SHADOW_COLLISION_DISTANCE;
-    const touchingShadow = touchingPrimaryShadow || touchingSecondaryShadow;
+    const touchingBossAttack = level === 5 && shadowActive
+      && isShadowMasterAttackCollision(player.x, player.y, shadowMasterAttackState);
+    const touchingShadow = touchingPrimaryShadow || touchingSecondaryShadow || touchingBossAttack;
     const inHeat = heatZones.some(zone => overlaps(box, zone)) || touchingThermalCrack
       || touchingMovingThermalCrack || touchingCollapsingTile || touchingMovingObstacle || touchingShadow;
     if (player.invulnerable > 0) player.invulnerable = Math.max(0, player.invulnerable - dt);
@@ -2741,11 +3115,19 @@
         player.health -= 1;
         player.invulnerable = 1.1;
         updateHud();
-        const shadowHitMessage = level >= 4
+        const shadowHitMessage = level === 5
+          ? touchingBossAttack
+            ? `SHADOW MASTER · ${SHADOW_MASTER_ATTACK_PATTERNS[shadowMasterAttackState.patternIndex]} STRIKE`
+            : 'SHADOW MASTER CAUGHT YOU · BREAK FROM THE ECHO'
+          : level >= 4
           ? touchingPrimaryShadow && touchingSecondaryShadow ? 'BOTH SHADOWS CAUGHT YOU · KEEP MOVING'
             : touchingSecondaryShadow ? 'SHADOW II CAUGHT YOU · KEEP MOVING' : 'SHADOW I CAUGHT YOU · KEEP MOVING'
           : 'THE SHADOW CAUGHT YOU · KEEP MOVING';
-        const shadowDeathReason = level >= 4
+        const shadowDeathReason = level === 5
+          ? touchingBossAttack
+            ? `The Shadow Master struck with ${SHADOW_MASTER_ATTACK_PATTERNS[shadowMasterAttackState.patternIndex]}. Leave the marked attack zone before it turns red.`
+            : 'The Shadow Master caught your delayed route. Break away from the echo and use its attack warnings to find safe openings.'
+          : level >= 4
           ? touchingPrimaryShadow && touchingSecondaryShadow ? 'Both shadows caught you. Keep moving and use the warnings to stay ahead.'
             : touchingSecondaryShadow ? 'Shadow II caught you. Keep moving and use the warning to stay ahead.'
               : 'Shadow I caught you. Keep moving and use the warning to stay ahead.'

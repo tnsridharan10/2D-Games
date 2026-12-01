@@ -99,7 +99,7 @@
       <section id="level5-screen" class="screen-panel compact-panel" aria-labelledby="level5-title" hidden>
         <div class="panel-rule"><span>CHAPTER V · FIELD NOTES</span><span>✦</span></div>
         <h2 id="level5-title">The Final<br><em>Kiln.</em></h2>
-        <p class="panel-copy">Recover five embers, then sync five independent lap hands to the irregular 480–760 ms master beat. Tune relays I–V in staggered sequence within 55 seconds. Two shadows replay your route after 3 and 5 seconds while shifting thermal cracks, collapsing tiles and moving mechanisms heat the chamber. Watch the HUD, use the cyan side refuges and keep five health points in reserve. The five-minute kiln timer is the final limit; after relay V, reach the north gate within 25 seconds. Checkpoints preserve completed stages.</p>
+        <p class="panel-copy">Recover five embers during the 22-second awakening, then sync five independent lap hands to the irregular 480–760 ms beat and tune relays I–V within 55 seconds. The Shadow Master retraces your route exactly three seconds late; Shadow II follows at five. Dodge its warned CROWN PULSE, ECHO SWEEP and TRIAD NOVA. Successful syncs damage the Master, with double damage while its core is exposed. Shifting cracks, collapsing tiles and moving mechanisms make the cyan side refuges vital. You have five health points, a five-minute kiln timer and 25 seconds to reach the north gate after the final relay. Checkpoints preserve progress.</p>
         <div class="panel-actions">
           <button id="start-level5-button" class="button button-primary" type="button"><span aria-hidden="true">▶</span> Enter the Final Kiln</button>
           <button id="level5-title-button" class="button button-quiet" type="button"><span aria-hidden="true">←</span> Return to Title</button>
@@ -108,6 +108,13 @@
       </section>
 
       <div id="hud" class="hud" hidden aria-live="polite">
+        <div id="shadow-master-hud" class="shadow-master-hud" hidden>
+          <div class="shadow-master-heading"><span>SHADOW MASTER</span><b id="shadow-master-health-value">10 / 10</b></div>
+          <div class="shadow-master-health-track" role="progressbar" aria-label="Shadow Master health" aria-valuemin="0" aria-valuemax="10" aria-valuenow="10">
+            <div id="shadow-master-health-bar" class="shadow-master-health-bar"></div>
+          </div>
+          <span id="shadow-master-phase" class="shadow-master-phase">AWAKENING</span>
+        </div>
         <div class="hud-group hud-level"><span class="hud-label">CHAPTER</span><strong><span id="chapter-number">01</span> <i>/</i> <span id="chapter-name">THE FIRST FIRING</span></strong><span id="level-timer-label" class="hud-label level-timer-label" hidden>PASSAGE TIMER</span><strong id="level-timer" class="level-timer" hidden>3:00</strong><span id="checkpoint-status" class="hud-label checkpoint-status" hidden>CHECKPOINT · ENTRY</span><span id="shadow-status" class="hud-label shadow-status" hidden>SHADOW TUTORIAL</span><span id="secondary-shadow-status" class="hud-label shadow-status shadow-two-status" hidden>SHADOW II · 5s REPLAY</span><span id="thermal-status" class="hud-label thermal-status" hidden>THERMAL CRACKS COOL</span><span id="environment-status" class="hud-label environment-status" hidden>THERMAL PATTERN · SHIFT 30.0s</span><span id="floor-status" class="hud-label floor-status" hidden>FLOOR SAFE</span><span id="escape-status" class="hud-label escape-status" hidden>ESCAPE WINDOW · 30.0s</span></div>
         <div class="hud-group hud-sync"><span class="hud-label">CHRONOGRAPH</span><strong><span id="sync-value">0</span><i> / <span id="sync-total">2</span></i></strong><div id="sync-meter" class="sync-meter" aria-hidden="true"><span></span><span></span></div></div>
         <div class="hud-group hud-health"><span class="hud-label">VITALITY</span><div id="health-icons" class="health-icons" aria-label="3 health remaining"><span>◆</span><span>◆</span><span>◆</span></div></div>

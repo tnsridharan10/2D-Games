@@ -96,6 +96,18 @@ kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border:
 .shadow-status.urgent { color: #ff7995; text-shadow: 0 0 8px rgba(255, 75, 120, .72); }
 .shadow-status.shadow-two-status { color: #8fe6dc; }
 .shadow-status.shadow-two-status.urgent { color: #69f2de; text-shadow: 0 0 8px rgba(91, 217, 203, .72); }
+.shadow-master-hud { position: absolute; z-index: 2; top: 10px; left: 50%; width: min(270px, 38vw); display: grid; gap: 3px; transform: translateX(-50%); text-align: center; text-shadow: 0 1px 5px #171815; }
+.shadow-master-hud[hidden] { display: none; }
+.shadow-master-heading { display: flex; justify-content: space-between; color: #e4c6ec; font-size: 7px; letter-spacing: .16em; }
+.shadow-master-heading b { color: #f5e4d4; font: inherit; font-variant-numeric: tabular-nums; }
+.shadow-master-health-track { height: 7px; overflow: hidden; border: 1px solid rgba(201, 145, 207, .7); background: rgba(15, 11, 23, .86); box-shadow: 0 0 9px rgba(166, 87, 181, .28); }
+.shadow-master-health-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #812b77, #d76191 70%, #ffc0a5); box-shadow: 0 0 8px rgba(231, 104, 168, .7); transition: width .22s ease, background .22s ease; }
+.shadow-master-hud.critical .shadow-master-health-bar { background: linear-gradient(90deg, #a53d2d, #ff824d 70%, #ffd08a); }
+.shadow-master-phase { color: #c5b3cf; font-size: 6px; letter-spacing: .13em; }
+.shadow-master-phase.warning { color: #ff9a79; animation: boss-warning .42s ease-in-out infinite alternate; }
+.shadow-master-phase.exposed { color: #91e8cf; text-shadow: 0 0 8px rgba(94, 237, 191, .65); }
+.shadow-master-phase.defeated { color: #b7dcb7; }
+@keyframes boss-warning { from { opacity: .7; } to { opacity: 1; } }
 .thermal-status { color: #c4b393; white-space: nowrap; }
 .thermal-status.warning { color: #ffc274; text-shadow: 0 0 8px rgba(255, 157, 69, .56); }
 .thermal-status.urgent { color: #ff7158; text-shadow: 0 0 8px rgba(255, 66, 50, .72); }
@@ -198,6 +210,10 @@ kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border:
   .hud-group strong.level-timer { font-size: 9px; }
   .checkpoint-status { font-size: 5px; letter-spacing: .08em; }
   .shadow-status { font-size: 5px; letter-spacing: .08em; }
+  .shadow-master-hud { top: 7px; width: min(220px, 42vw); gap: 2px; }
+  .shadow-master-heading { font-size: 5px; }
+  .shadow-master-health-track { height: 5px; }
+  .shadow-master-phase { font-size: 4px; letter-spacing: .08em; }
   .thermal-status, .environment-status, .floor-status, .escape-status { font-size: 5px; letter-spacing: .08em; }
   .hud-sync { min-width: 43px; }
   .sync-meter { width: 38px; }
