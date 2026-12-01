@@ -1893,7 +1893,7 @@
       }
 
       ctx.fillStyle = '#36332c';
-      ctx.strokeStyle = '#9b8666';
+      ctx.strokeStyle = active ? '#9b8666' : '#aa9576';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(relay.x, relay.y, 27, 0, Math.PI * 2);
