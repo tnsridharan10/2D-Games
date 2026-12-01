@@ -20,6 +20,7 @@
   const healthIcons = document.getElementById('health-icons');
   const checkpointStatus = document.getElementById('checkpoint-status');
   const shadowStatus = document.getElementById('shadow-status');
+  const secondaryShadowStatus = document.getElementById('secondary-shadow-status');
   const thermalStatus = document.getElementById('thermal-status');
   const levelTimerLabel = document.getElementById('level-timer-label');
   const levelTimerValue = document.getElementById('level-timer');
@@ -263,6 +264,7 @@
   const levelFourExit = levelTwoExit;
   const SHADOW_TUTORIAL_SECONDS = 10;
   const SHADOW_TRAIL_DELAY_SECONDS = 3;
+  const SECONDARY_SHADOW_TRAIL_DELAY_SECONDS = 5;
   const SHADOW_TRAIL_VISUAL_SECONDS = 1.2;
   const SHADOW_WARNING_DISTANCE = 190;
   const SHADOW_COLLISION_DISTANCE = 23;
@@ -278,7 +280,9 @@
 
   const player = { x: 480, y: 336, w: 25, h: 29, speed: 184, health: 3, maxHealth: 3, score: 0, invulnerable: 0, facing: 1, walk: 0 };
   const shadow = { x: 480, y: 78, facing: 1 };
+  const secondaryShadow = { x: 480, y: 78, facing: 1 };
   const shadowTrail = [];
+  const secondaryShadowTrail = [];
   let mode = 'title';
   let lastTime = 0;
   let elapsed = 0;
@@ -400,13 +404,13 @@
     }
   }
 
-  function getShadowTrailPosition(targetTime) {
-    if (!shadowTrail.length) return { x: player.x, y: player.y };
-    if (targetTime <= shadowTrail[0].time) return shadowTrail[0];
-    for (let index = 1; index < shadowTrail.length; index += 1) {
-      const after = shadowTrail[index];
+  function getShadowTrailPosition(trail, targetTime) {
+    if (!trail.length) return { x: player.x, y: player.y };
+    if (targetTime <= trail[0].time) return trail[0];
+    for (let index = 1; index < trail.length; index += 1) {
+      const after = trail[index];
       if (targetTime > after.time) continue;
-      const before = shadowTrail[index - 1];
+      const before = trail[index - 1];
       const span = after.time - before.time;
       const amount = span === 0 ? 1 : (targetTime - before.time) / span;
       return {
@@ -414,7 +418,7 @@
         y: before.y + (after.y - before.y) * amount
       };
     }
-    return shadowTrail[shadowTrail.length - 1];
+    return trail[trail.length - 1];
   }
 
   function updateShadow(dt) {
@@ -426,7 +430,7 @@
       shadowTrail.shift();
     }
 
-    const delayedPosition = getShadowTrailPosition(shadowTime - SHADOW_TRAIL_DELAY_SECONDS);
+    const delayedPosition = getShadowTrailPosition(shadowTrail, shadowTime - SHADOW_TRAIL_DELAY_SECONDS);
     const previousX = shadow.x;
     shadow.x = Math.max(28 + player.w / 2, Math.min(W - 28 - player.w / 2, delayedPosition.x));
     shadow.y = Math.max(34 + player.h / 2, Math.min(H - 28 - player.h / 2, delayedPosition.y));
@@ -434,10 +438,41 @@
 
     const shadowDistance = Math.hypot(player.x - shadow.x, player.y - shadow.y);
     const safeSeconds = Math.max(0, Math.ceil(SHADOW_TUTORIAL_SECONDS - shadowTime));
-    shadowStatus.textContent = shadowTime < SHADOW_TUTORIAL_SECONDS
-      ? `SHADOW TUTORIAL · ${safeSeconds}s SAFE`
-      : shadowDistance <= SHADOW_WARNING_DISTANCE ? 'WARNING · SHADOW NEAR' : 'SHADOW TRACKING';
+    shadowStatus.textContent = level === 4
+      ? shadowTime < SHADOW_TUTORIAL_SECONDS
+        ? `SHADOW I · 3s REPLAY · ${safeSeconds}s SAFE`
+        : shadowDistance <= SHADOW_WARNING_DISTANCE ? 'SHADOW I · WARNING NEAR' : 'SHADOW I · TRACKING'
+      : shadowTime < SHADOW_TUTORIAL_SECONDS
+        ? `SHADOW TUTORIAL · ${safeSeconds}s SAFE`
+        : shadowDistance <= SHADOW_WARNING_DISTANCE ? 'WARNING · SHADOW NEAR' : 'SHADOW TRACKING';
     shadowStatus.classList.toggle('urgent', shadowTime >= SHADOW_TUTORIAL_SECONDS && shadowDistance <= SHADOW_WARNING_DISTANCE);
+
+    if (level !== 4) return;
+    secondaryShadowTrail.push({ time: shadowTime, x: player.x, y: player.y });
+    const secondaryOldestTrailTime = shadowTime - SECONDARY_SHADOW_TRAIL_DELAY_SECONDS - SHADOW_TRAIL_VISUAL_SECONDS;
+    while (secondaryShadowTrail.length > 2 && secondaryShadowTrail[1].time < secondaryOldestTrailTime) {
+      secondaryShadowTrail.shift();
+    }
+
+    const secondaryDelayedPosition = getShadowTrailPosition(
+      secondaryShadowTrail,
+      shadowTime - SECONDARY_SHADOW_TRAIL_DELAY_SECONDS
+    );
+    const previousSecondaryX = secondaryShadow.x;
+    secondaryShadow.x = Math.max(28 + player.w / 2, Math.min(W - 28 - player.w / 2, secondaryDelayedPosition.x));
+    secondaryShadow.y = Math.max(34 + player.h / 2, Math.min(H - 28 - player.h / 2, secondaryDelayedPosition.y));
+    if (Math.abs(secondaryShadow.x - previousSecondaryX) > .01) {
+      secondaryShadow.facing = Math.sign(secondaryShadow.x - previousSecondaryX);
+    }
+
+    const secondaryShadowDistance = Math.hypot(player.x - secondaryShadow.x, player.y - secondaryShadow.y);
+    secondaryShadowStatus.textContent = shadowTime < SHADOW_TUTORIAL_SECONDS
+      ? `SHADOW II · 5s REPLAY · ${safeSeconds}s SAFE`
+      : secondaryShadowDistance <= SHADOW_WARNING_DISTANCE ? 'SHADOW II · WARNING NEAR' : 'SHADOW II · TRACKING';
+    secondaryShadowStatus.classList.toggle(
+      'urgent',
+      shadowTime >= SHADOW_TUTORIAL_SECONDS && secondaryShadowDistance <= SHADOW_WARNING_DISTANCE
+    );
   }
 
   function roundedRect(x, y, w, h, radius, fill, stroke) {
@@ -1459,7 +1494,7 @@
     ctx.save();
     const delayedTime = shadowTime - SHADOW_TRAIL_DELAY_SECONDS;
     for (let age = SHADOW_TRAIL_VISUAL_SECONDS; age > 0; age -= .15) {
-      const position = getShadowTrailPosition(delayedTime - age);
+      const position = getShadowTrailPosition(shadowTrail, delayedTime - age);
       ctx.globalAlpha = .04 + (SHADOW_TRAIL_VISUAL_SECONDS - age) / SHADOW_TRAIL_VISUAL_SECONDS * .13;
       ctx.fillStyle = '#bda2ed';
       ctx.beginPath();
@@ -1495,6 +1530,16 @@
     ctx.fillRect(4, -9, 4, 2);
     ctx.restore();
 
+    if (level === 4) {
+      const markerOffset = Math.hypot(shadow.x - secondaryShadow.x, shadow.y - secondaryShadow.y) <= 48 ? 18 : 0;
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.font = '7px "DM Mono", monospace';
+      ctx.fillStyle = '#f3c8dd';
+      ctx.fillText('I · 3s', shadow.x - markerOffset, shadow.y - 36);
+      ctx.restore();
+    }
+
     if (approaching) {
       ctx.save();
       ctx.globalAlpha = .38 + pulse * .45;
@@ -1508,7 +1553,84 @@
       ctx.textAlign = 'center';
       ctx.font = '8px "DM Mono", monospace';
       ctx.fillStyle = tutorial ? '#d6c3ff' : '#ff9bb1';
-      ctx.fillText(tutorial ? 'SHADOW OBSERVING' : 'SHADOW NEAR', player.x, player.y - 46 - pulse * 3);
+      ctx.fillText(
+        level === 4
+          ? tutorial ? 'I · 3s REPLAY' : 'I · SHADOW NEAR'
+          : tutorial ? 'SHADOW OBSERVING' : 'SHADOW NEAR',
+        player.x,
+        player.y - 46 - pulse * 3
+      );
+      ctx.restore();
+    }
+  }
+
+  function drawSecondaryShadow(nowMs) {
+    if (level !== 4) return;
+    const tutorial = shadowTime < SHADOW_TUTORIAL_SECONDS;
+    const pulse = .5 + Math.sin(nowMs / 230 + 1.4) * .5;
+    const shadowDistance = Math.hypot(player.x - secondaryShadow.x, player.y - secondaryShadow.y);
+    const approaching = shadowDistance <= SHADOW_WARNING_DISTANCE;
+    const color = '#5bd9cb';
+
+    ctx.save();
+    const delayedTime = shadowTime - SECONDARY_SHADOW_TRAIL_DELAY_SECONDS;
+    for (let age = SHADOW_TRAIL_VISUAL_SECONDS; age > 0; age -= .18) {
+      const position = getShadowTrailPosition(secondaryShadowTrail, delayedTime - age);
+      ctx.globalAlpha = .035 + (SHADOW_TRAIL_VISUAL_SECONDS - age) / SHADOW_TRAIL_VISUAL_SECONDS * .12;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(position.x, position.y, 2 + (SHADOW_TRAIL_VISUAL_SECONDS - age), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.translate(secondaryShadow.x, secondaryShadow.y);
+    ctx.scale(secondaryShadow.facing, 1);
+    ctx.globalAlpha = tutorial ? .48 : .82;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 14 + pulse * 9;
+    ctx.fillStyle = 'rgba(7, 18, 24, .96)';
+    ctx.beginPath();
+    ctx.moveTo(-12, -16);
+    ctx.quadraticCurveTo(0, -25, 12, -16);
+    ctx.lineTo(15, 3);
+    ctx.quadraticCurveTo(12, 16, 5, 23);
+    ctx.lineTo(0, 17);
+    ctx.lineTo(-6, 24);
+    ctx.quadraticCurveTo(-15, 12, -14, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = tutorial ? 'rgba(117, 240, 222, .58)' : 'rgba(91, 217, 203, .9)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.shadowBlur = 6 + pulse * 4;
+    ctx.fillStyle = tutorial ? '#9affed' : '#68f2de';
+    ctx.fillRect(-7, -7, 4, 2);
+    ctx.fillRect(4, -7, 4, 2);
+    ctx.restore();
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = '7px "DM Mono", monospace';
+    ctx.fillStyle = color;
+    const markerOffset = Math.hypot(shadow.x - secondaryShadow.x, shadow.y - secondaryShadow.y) <= 48 ? 18 : 0;
+    ctx.fillText('II · 5s', secondaryShadow.x + markerOffset, secondaryShadow.y - 31);
+    ctx.restore();
+
+    if (approaching) {
+      ctx.save();
+      ctx.globalAlpha = .3 + pulse * .4;
+      ctx.strokeStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 12 + pulse * 12;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(player.x, player.y - 7, 34 + pulse * 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.font = '8px "DM Mono", monospace';
+      ctx.fillStyle = color;
+      ctx.fillText(tutorial ? 'II · 5s REPLAY' : 'II · SHADOW NEAR', player.x, player.y - 59 - pulse * 3);
       ctx.restore();
     }
   }
@@ -1554,6 +1676,7 @@
     drawKilnExit(nowMs);
     seals.forEach(drawSeal);
     drawShadow(nowMs);
+    drawSecondaryShadow(nowMs);
     drawPlayer();
     drawInteractionPrompt(nowMs);
     if (mode === 'title' || mode === 'instructions') {
@@ -1647,6 +1770,7 @@
     levelTimerLabel.textContent = level === 4 ? 'FORTRESS TIMER' : level === 3 ? 'CHAMBER TIMER' : 'PASSAGE TIMER';
     checkpointStatus.hidden = level < 3;
     shadowStatus.hidden = level < 3;
+    secondaryShadowStatus.hidden = level !== 4;
     thermalStatus.hidden = level < 3;
     lapIndicators.hidden = level !== 4;
   }
@@ -1756,6 +1880,14 @@
     shadowTrail.length = 0;
     shadowTrail.push({ time: -SHADOW_TRAIL_DELAY_SECONDS, x: player.x, y: player.y });
     shadowTrail.push({ time: 0, x: player.x, y: player.y });
+    secondaryShadow.x = player.x;
+    secondaryShadow.y = player.y;
+    secondaryShadow.facing = player.facing;
+    secondaryShadowTrail.length = 0;
+    if (level === 4) {
+      secondaryShadowTrail.push({ time: -SECONDARY_SHADOW_TRAIL_DELAY_SECONDS, x: player.x, y: player.y });
+      secondaryShadowTrail.push({ time: 0, x: player.x, y: player.y });
+    }
     keys.clear();
     updateHud();
     checkpointStatus.textContent = `CHECKPOINT · ${checkpoint.label}`;
@@ -1843,9 +1975,17 @@
     shadow.y = player.y;
     shadow.facing = 1;
     shadowTrail.length = 0;
+    secondaryShadow.x = player.x;
+    secondaryShadow.y = player.y;
+    secondaryShadow.facing = 1;
+    secondaryShadowTrail.length = 0;
     if (level >= 3) {
       shadowTrail.push({ time: -SHADOW_TRAIL_DELAY_SECONDS, x: player.x, y: player.y });
       shadowTrail.push({ time: 0, x: player.x, y: player.y });
+      if (level === 4) {
+        secondaryShadowTrail.push({ time: -SECONDARY_SHADOW_TRAIL_DELAY_SECONDS, x: player.x, y: player.y });
+        secondaryShadowTrail.push({ time: 0, x: player.x, y: player.y });
+      }
       saveCheckpoint('ENTRY');
     }
     keys.clear();
@@ -1933,9 +2073,12 @@
     const touchingMovingThermalCrack = level >= 3 && getMovingThermalCracks().some(crack =>
       getMovingThermalCrackPhase(crack) === 'active' && overlaps(box, getMovingThermalCrackBounds(crack))
     );
-    const touchingShadow = level >= 3
-      && shadowTime >= SHADOW_TUTORIAL_SECONDS
+    const shadowActive = level >= 3 && shadowTime >= SHADOW_TUTORIAL_SECONDS;
+    const touchingPrimaryShadow = shadowActive
       && Math.hypot(player.x - shadow.x, player.y - shadow.y) <= SHADOW_COLLISION_DISTANCE;
+    const touchingSecondaryShadow = level === 4 && shadowActive
+      && Math.hypot(player.x - secondaryShadow.x, player.y - secondaryShadow.y) <= SHADOW_COLLISION_DISTANCE;
+    const touchingShadow = touchingPrimaryShadow || touchingSecondaryShadow;
     const inHeat = heatZones.some(zone => overlaps(box, zone)) || touchingThermalCrack || touchingMovingThermalCrack || touchingShadow;
     if (player.invulnerable > 0) player.invulnerable = Math.max(0, player.invulnerable - dt);
     if (inHeat && player.invulnerable <= 0) {
@@ -1945,13 +2088,22 @@
         player.health -= 1;
         player.invulnerable = 1.1;
         updateHud();
+        const shadowHitMessage = level === 4
+          ? touchingPrimaryShadow && touchingSecondaryShadow ? 'BOTH SHADOWS CAUGHT YOU · KEEP MOVING'
+            : touchingSecondaryShadow ? 'SHADOW II CAUGHT YOU · KEEP MOVING' : 'SHADOW I CAUGHT YOU · KEEP MOVING'
+          : 'THE SHADOW CAUGHT YOU · KEEP MOVING';
+        const shadowDeathReason = level === 4
+          ? touchingPrimaryShadow && touchingSecondaryShadow ? 'Both shadows caught you. Keep moving and use the warnings to stay ahead.'
+            : touchingSecondaryShadow ? 'Shadow II caught you. Keep moving and use the warning to stay ahead.'
+              : 'Shadow I caught you. Keep moving and use the warning to stay ahead.'
+          : 'The shadow caught you. Keep moving and use the warning to stay ahead.';
         showToast(touchingShadow
-          ? 'THE SHADOW CAUGHT YOU · KEEP MOVING'
+          ? shadowHitMessage
           : touchingMovingThermalCrack ? 'MOVING THERMAL CRACK BURNS · MOVE TO A SAFE TILE'
             : touchingThermalCrack ? 'THERMAL CRACK BURNS  ·  STEP AWAY' : 'THE HEAT BITES  ·  STEP AWAY');
         if (player.health <= 0) {
           const reason = level >= 3
-            ? touchingShadow ? 'The shadow caught you. Keep moving and use the warning to stay ahead.'
+            ? touchingShadow ? shadowDeathReason
               : 'The moving thermal cracks overwhelmed your health. Watch their warning cycle and move to a safe tile.'
             : undefined;
           finish(false, reason);

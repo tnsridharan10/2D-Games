@@ -94,6 +94,8 @@ kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border:
 .checkpoint-status { color: #a7d6a0; white-space: nowrap; }
 .shadow-status { color: #c9b3ed; white-space: nowrap; }
 .shadow-status.urgent { color: #ff7995; text-shadow: 0 0 8px rgba(255, 75, 120, .72); }
+.shadow-status.shadow-two-status { color: #8fe6dc; }
+.shadow-status.shadow-two-status.urgent { color: #69f2de; text-shadow: 0 0 8px rgba(91, 217, 203, .72); }
 .thermal-status { color: #c4b393; white-space: nowrap; }
 .thermal-status.warning { color: #ffc274; text-shadow: 0 0 8px rgba(255, 157, 69, .56); }
 .thermal-status.urgent { color: #ff7158; text-shadow: 0 0 8px rgba(255, 66, 50, .72); }
