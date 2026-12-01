@@ -6,6 +6,7 @@
   const startScreen = document.getElementById('start-screen');
   const instructionsScreen = document.getElementById('instructions-screen');
   const resultScreen = document.getElementById('result-screen');
+  const completionScreen = document.getElementById('completion-screen');
   const nextChapterScreen = document.getElementById('next-chapter-screen');
   const levelThreeScreen = document.getElementById('level3-screen');
   const levelFourScreen = document.getElementById('level4-screen');
@@ -48,6 +49,12 @@
   const relayCountdown = document.getElementById('relay-countdown');
   const relaySequence = document.getElementById('relay-sequence');
   const lapIndicators = document.getElementById('lap-indicators');
+  const completionScore = document.getElementById('completion-score');
+  const completionLevels = document.getElementById('completion-levels');
+  const completionPhases = document.getElementById('completion-phases');
+  const completionTime = document.getElementById('completion-time');
+  const completionPerformance = document.getElementById('completion-performance');
+  const completionSaveStatus = document.getElementById('completion-save-status');
   const W = canvas.width;
   const H = canvas.height;
   const BEAT_INTERVAL_MS = 800;
@@ -71,6 +78,7 @@
   const THERMAL_CRACK_CYCLE_SECONDS = 7;
   const THERMAL_CRACK_WARNING_SECONDS = 2.2;
   const THERMAL_CRACK_ACTIVE_SECONDS = 2.5;
+  const GAME_COMPLETION_STORAGE_KEY = 'chronicles-of-the-kiln-completion';
   const keys = new Set();
   const levelOneWalls = [
     { x: 0, y: 0, w: W, h: 34 },
@@ -473,6 +481,46 @@
   let escapeDeadlineMs = 0;
   let levelDeadlineMs = 0;
   let levelCheckpoint = null;
+  let runStats = createRunStats();
+
+  function createRunStats() {
+    return {
+      totalScore: 0,
+      completedLevels: [],
+      completedPhases: [],
+      perfectSyncs: 0,
+      goodSyncs: 0,
+      missedSyncs: 0,
+      damageTaken: 0,
+      playTimeSeconds: 0
+    };
+  }
+
+  function recordCompletedPhase(phaseName) {
+    const phaseKey = `${level}:${phaseName}`;
+    if (!runStats.completedPhases.includes(phaseKey)) runStats.completedPhases.push(phaseKey);
+  }
+
+  function recordSyncGrade(grade) {
+    if (grade === 'PERFECT') runStats.perfectSyncs += 1;
+    else if (grade === 'GOOD') runStats.goodSyncs += 1;
+    else if (grade === 'MISSED') runStats.missedSyncs += 1;
+  }
+
+  function formatRunTime(seconds) {
+    const totalSeconds = Math.floor(seconds);
+    return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, '0')}`;
+  }
+
+  function saveCompletedGame(record) {
+    try {
+      window.localStorage.setItem(GAME_COMPLETION_STORAGE_KEY, JSON.stringify(record));
+      return 'FINAL PROGRESS SAVED IN THIS BROWSER';
+    } catch (error) {
+      console.error('Unable to save the completed game to localStorage.', error);
+      return 'SAVE FAILED · BROWSER STORAGE IS UNAVAILABLE';
+    }
+  }
 
   function getBeatIntervalMs() {
     return level === 5 ? LEVEL_FIVE_BEAT_PATTERN_MS[0]
@@ -1990,11 +2038,13 @@
       const timingError = Math.abs(getBeatState(nowMs, relay.phaseOffsetMs).deltaMs);
       if (timingError > getGoodWindowMs()) {
         relay.feedbackUntil = nowMs + 800;
+        recordSyncGrade('MISSED');
         playTimingTone('MISSED');
         showToast(`MISSED · RELAY ${relay.label} · TARGET +${(relay.phaseOffsetMs / 1000).toFixed(1)}S`);
         return;
       }
       const grade = timingError <= getPerfectWindowMs() ? 'PERFECT' : 'GOOD';
+      recordSyncGrade(grade);
       relay.synchronized = true;
       relay.activatedAt = nowMs;
       relay.feedbackUntil = nowMs + 1000;
@@ -2006,6 +2056,7 @@
       const finalKilnObjectivesComplete = level !== 5
         || (chronographNodes.every(node => node.synchronized) && shadowMaster.health === 0);
       if (allRelaysSynchronized && finalKilnObjectivesComplete) {
+        recordCompletedPhase('relays');
         exitUnlocked = true;
         relayDeadlineMs = 0;
         if (level >= 4) {
@@ -2062,11 +2113,13 @@
     const timingError = Math.abs(getBeatState(nowMs, nearestNode.phaseOffsetMs || 0).deltaMs);
     if (timingError > getGoodWindowMs()) {
       nearestNode.feedbackUntil = nowMs + 800;
+      recordSyncGrade('MISSED');
       playTimingTone('MISSED');
       showToast(`MISSED · ${nearestNode.label} NODE · TRY NEXT BEAT`);
       return;
     }
     const grade = timingError <= getPerfectWindowMs() ? 'PERFECT' : 'GOOD';
+    recordSyncGrade(grade);
     nearestNode.markedAngle = elapsed * nearestNode.speed + nearestNode.offset;
     nearestNode.synchronized = true;
     nearestNode.feedbackUntil = nowMs + 1000;
@@ -2075,6 +2128,7 @@
     const bossFeedback = getShadowMasterSyncFeedback(bossPulse);
     updateHud();
     if (chronographNodes.every(node => node.synchronized)) {
+      recordCompletedPhase('chronograph');
       gamePhase = 'relays';
       relayDeadlineMs = level >= 2 ? nowMs + getRelayWindowMs() : 0;
       saveCheckpoint('CHRONOGRAPH');
@@ -2750,8 +2804,47 @@
   }
 
   function finish(won, reason = '') {
+    if (mode !== 'playing') return;
+    if (won) {
+      recordCompletedPhase('exit');
+      if (!runStats.completedLevels.includes(level)) {
+        runStats.completedLevels.push(level);
+        runStats.totalScore += player.score;
+      }
+    }
     mode = won ? 'won' : 'lost';
     hud.hidden = true;
+    completionScreen.hidden = true;
+    if (won && level === 5) {
+      const syncAttempts = runStats.perfectSyncs + runStats.goodSyncs + runStats.missedSyncs;
+      const successfulSyncs = runStats.perfectSyncs + runStats.goodSyncs;
+      const accuracy = syncAttempts ? Math.round(successfulSyncs / syncAttempts * 100) : 0;
+      const record = {
+        completed: true,
+        totalScore: runStats.totalScore,
+        completedLevels: [...runStats.completedLevels],
+        completedPhases: [...runStats.completedPhases],
+        timeTakenSeconds: Math.floor(runStats.playTimeSeconds),
+        performance: {
+          syncAccuracyPercent: accuracy,
+          perfectSyncs: runStats.perfectSyncs,
+          goodSyncs: runStats.goodSyncs,
+          missedSyncs: runStats.missedSyncs,
+          damageTaken: runStats.damageTaken,
+          healthRemaining: player.health
+        },
+        completedAt: new Date().toISOString()
+      };
+      completionScore.textContent = String(record.totalScore);
+      completionLevels.textContent = `${record.completedLevels.length} / 5`;
+      completionPhases.textContent = `${record.completedPhases.length} / 20`;
+      completionTime.textContent = formatRunTime(record.timeTakenSeconds);
+      completionPerformance.textContent = `${accuracy}% SYNC ACCURACY · ${record.performance.perfectSyncs} PERFECT · ${record.performance.goodSyncs} GOOD · ${record.performance.missedSyncs} MISSED · ${record.performance.damageTaken} HITS · ${record.performance.healthRemaining}/${player.maxHealth} HP`;
+      completionSaveStatus.textContent = saveCompletedGame(record);
+      resultScreen.hidden = true;
+      completionScreen.hidden = false;
+      return;
+    }
     const levelComplete = won && level === 1;
     const completionTitle = level === 5 ? 'The Final Kiln<br><em>mastered.</em>'
       : level === 4 ? 'Chronograph Fortress<br><em>breached.</em>'
@@ -2807,6 +2900,7 @@
     startScreen.hidden = true;
     instructionsScreen.hidden = true;
     resultScreen.hidden = true;
+    completionScreen.hidden = true;
     nextChapterScreen.hidden = true;
     levelThreeScreen.hidden = true;
     levelFourScreen.hidden = true;
@@ -3011,6 +3105,7 @@
   }
 
   function startGame() {
+    if (level === 1) runStats = createRunStats();
     if (level >= 3) levelCheckpoint = null;
     resetGame();
     beatEpoch = performance.now();
@@ -3040,11 +3135,13 @@
   function returnToTitle() {
     configureLevel(1);
     resetGame();
+    runStats = createRunStats();
     nextChapterScreen.hidden = true;
     levelThreeScreen.hidden = true;
     levelFourScreen.hidden = true;
     levelFiveScreen.hidden = true;
     resultScreen.hidden = true;
+    completionScreen.hidden = true;
     startScreen.hidden = false;
     hud.hidden = true;
     mode = 'title';
@@ -3052,6 +3149,7 @@
 
   function update(dt) {
     if (mode !== 'playing') return;
+    runStats.playTimeSeconds += dt;
     if (level >= 2) thermalHazardTime += dt;
     updateMovingThermalCrackHud();
     updateLevelFourHazardHud();
@@ -3082,6 +3180,7 @@
         updateHud();
         showToast(`${level >= 2 ? 'KILN EMBER' : 'KILN SEAL'} RECOVERED  ·  ${player.score / 100} / ${seals.length}`);
         if (seals.every(item => item.collected)) {
+          recordCompletedPhase('embers');
           gamePhase = 'chronograph';
           saveCheckpoint('EMBER CIRCUIT');
           showToast(level === 5 ? 'EMBER CIRCUIT COMPLETE · ALIGN FIVE CHRONOGRAPH LAPS'
@@ -3125,6 +3224,7 @@
       if (damageTimer >= .55) {
         damageTimer = 0;
         player.health -= 1;
+        runStats.damageTaken += 1;
         player.invulnerable = 1.1;
         updateHud();
         const shadowHitMessage = level === 5
@@ -3241,6 +3341,11 @@
   document.getElementById('title-button').addEventListener('click', () => {
     returnToTitle();
   });
+  document.getElementById('restart-game-button').addEventListener('click', () => {
+    configureLevel(1);
+    startGame();
+  });
+  document.getElementById('completion-menu-button').addEventListener('click', returnToTitle);
 
   window.addEventListener('keydown', event => {
     const key = event.key.toLowerCase();
