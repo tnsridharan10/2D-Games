@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171815">
+  <title>The Chronicles of the Kiln</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell" aria-label="The Chronicles of the Kiln game">
+    <header class="topbar">
+      <a class="wordmark" href="#" aria-label="The Chronicles of the Kiln home">
+        <span class="mark" aria-hidden="true">✦</span>
+        <span>THE CHRONICLES <i>OF THE KILN</i></span>
+      </a>
+      <span class="chapter-label"><span class="live-dot"></span> CHAPTER I <b>/</b> THE FIRST FIRING</span>
+    </header>
+
+    <section class="game-frame" aria-label="Game screen">
+      <canvas id="game" width="960" height="600" aria-label="Kiln chamber game area"></canvas>
+
+      <section id="start-screen" class="screen-panel" aria-labelledby="game-title">
+        <div class="panel-rule"><span>AN HEIRLOOM OF ASH &amp; FIRE</span><span>✦</span></div>
+        <h1 id="game-title">The Chronicles<br><em>of the Kiln</em></h1>
+        <p class="panel-copy">Beneath the old city, the sleeping kiln still remembers.</p>
+        <div class="panel-actions">
+          <button id="play-button" class="button button-primary" type="button"><span aria-hidden="true">▶</span> Play Game</button>
+          <button id="instructions-button" class="button button-quiet" type="button">Instructions <span aria-hidden="true">↗</span></button>
+        </div>
+        <div class="panel-foot"><span>LEVEL 01</span><span>↓ &nbsp; ENTER THE CHAMBER &nbsp; ↓</span></div>
+      </section>
+
+      <section id="instructions-screen" class="screen-panel compact-panel" aria-labelledby="instructions-title" hidden>
+        <div class="panel-rule"><span>FIELD NOTES</span><span>✦</span></div>
+        <h2 id="instructions-title">The work<br><em>before you.</em></h2>
+        <p class="panel-copy">Gather the five kiln seals scattered through the chamber. Mind the furnace mouths; their heat is no old tale.</p>
+        <div class="key-guide" aria-label="Movement controls">
+          <div class="key-cluster"><kbd>W</kbd><span><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div>
+          <span class="or-label">OR</span>
+          <div class="key-cluster"><kbd>↑</kbd><span><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span></div>
+          <span class="key-caption">MOVE</span>
+        </div>
+        <div class="panel-actions">
+          <button id="instructions-play-button" class="button button-primary" type="button"><span aria-hidden="true">▶</span> Enter the Kiln</button>
+          <button id="back-button" class="button button-quiet" type="button"><span aria-hidden="true">←</span> Back</button>
+        </div>
+        <div class="panel-foot"><span>KEEP YOUR DISTANCE FROM THE FIRE</span><span>✦</span></div>
+      </section>
+
+      <section id="result-screen" class="screen-panel compact-panel" aria-labelledby="result-title" hidden>
+        <div class="panel-rule"><span id="result-kicker">THE KILN REMEMBERS</span><span>✦</span></div>
+        <h2 id="result-title">A fire<br><em>rekindled.</em></h2>
+        <p id="result-copy" class="panel-copy">The old chamber stirs to life.</p>
+        <div class="panel-actions">
+          <button id="restart-button" class="button button-primary" type="button"><span aria-hidden="true">↻</span> Play Again</button>
+          <button id="title-button" class="button button-quiet" type="button"><span aria-hidden="true">←</span> Title</button>
+        </div>
+        <div class="panel-foot"><span>LEVEL 01 COMPLETE</span><span>✦</span></div>
+      </section>
+
+      <div id="hud" class="hud" hidden aria-live="polite">
+        <div class="hud-group hud-level"><span class="hud-label">CHAPTER</span><strong>01 <i>/</i> THE FIRST FIRING</strong></div>
+        <div class="hud-group hud-health"><span class="hud-label">VITALITY</span><div id="health-icons" class="health-icons" aria-label="3 health remaining"><span>◆</span><span>◆</span><span>◆</span></div></div>
+        <div class="hud-group hud-score"><span class="hud-label">KILN SEALS</span><strong><span id="score-value">00</span><i> / 05</i></strong></div>
+      </div>
+      <div id="toast" class="toast" aria-live="polite"></div>
+      <div class="frame-caption"><span>THE SUNKEN WORKS</span><span>EST. BEFORE MEMORY</span></div>
+    </section>
+    <footer class="site-footer"><span>AN ATELIER OF ASH &amp; FIRE</span><span>WASD / ARROWS TO MOVE <b>·</b> COLLECT THE SEALS</span></footer>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>

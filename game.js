@@ -1,0 +1,451 @@
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const startScreen = document.getElementById('start-screen');
+  const instructionsScreen = document.getElementById('instructions-screen');
+  const resultScreen = document.getElementById('result-screen');
+  const hud = document.getElementById('hud');
+  const scoreValue = document.getElementById('score-value');
+  const healthIcons = document.getElementById('health-icons');
+  const toast = document.getElementById('toast');
+  const W = canvas.width;
+  const H = canvas.height;
+  const keys = new Set();
+  const walls = [
+    { x: 0, y: 0, w: W, h: 34 }, { x: 0, y: H - 28, w: W, h: 28 },
+    { x: 0, y: 0, w: 28, h: H }, { x: W - 28, y: 0, w: 28, h: H }
+  ];
+  const obstacles = [
+    { x: 83, y: 154, w: 104, h: 101, kind: 'furnace' },
+    { x: 773, y: 154, w: 104, h: 101, kind: 'furnace' },
+    { x: 274, y: 173, w: 90, h: 58, kind: 'table' },
+    { x: 596, y: 173, w: 90, h: 58, kind: 'table' },
+    { x: 212, y: 380, w: 72, h: 57, kind: 'pot' },
+    { x: 676, y: 380, w: 72, h: 57, kind: 'pot' },
+    { x: 442, y: 122, w: 76, h: 52, kind: 'pillar' },
+    { x: 442, y: 438, w: 76, h: 52, kind: 'pillar' },
+    { x: 125, y: 330, w: 44, h: 39, kind: 'pot' },
+    { x: 791, y: 330, w: 44, h: 39, kind: 'pot' }
+  ];
+  const heatZones = [
+    { x: 94, y: 262, w: 82, h: 48 }, { x: 784, y: 262, w: 82, h: 48 }
+  ];
+  const seals = [
+    { x: 231, y: 290, collected: false }, { x: 480, y: 255, collected: false },
+    { x: 729, y: 290, collected: false }, { x: 353, y: 475, collected: false },
+    { x: 607, y: 475, collected: false }
+  ];
+
+  const player = { x: 480, y: 336, w: 25, h: 29, speed: 184, health: 3, score: 0, invulnerable: 0, facing: 1, walk: 0 };
+  let mode = 'title';
+  let lastTime = 0;
+  let elapsed = 0;
+  let toastTimer = 0;
+  let damageTimer = 0;
+
+  function roundedRect(x, y, w, h, radius, fill, stroke) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+  }
+
+  function drawBackground() {
+    const floor = ctx.createLinearGradient(0, 30, 0, H);
+    floor.addColorStop(0, '#45433b');
+    floor.addColorStop(.52, '#383831');
+    floor.addColorStop(1, '#292a26');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, 0, W, H);
+
+    for (let row = 0; row < 17; row += 1) {
+      const y = 35 + row * 33;
+      const offset = row % 2 ? 31 : 0;
+      for (let col = -1; col < 16; col += 1) {
+        const x = col * 66 + offset;
+        ctx.fillStyle = (row + col) % 3 === 0 ? 'rgba(217, 207, 177, .025)' : 'rgba(10, 11, 10, .09)';
+        ctx.fillRect(x, y, 64, 31);
+        ctx.strokeStyle = 'rgba(14, 15, 14, .26)';
+        ctx.strokeRect(x, y, 64, 31);
+        if ((row * 11 + col * 7) % 13 === 0) {
+          ctx.fillStyle = 'rgba(211, 198, 164, .12)';
+          ctx.fillRect(x + 13, y + 8, 2, 1);
+          ctx.fillRect(x + 42, y + 21, 3, 1);
+        }
+      }
+    }
+
+    ctx.fillStyle = '#242522';
+    ctx.fillRect(0, 0, W, 39);
+    ctx.fillRect(0, H - 33, W, 33);
+    ctx.fillRect(0, 0, 33, H);
+    ctx.fillRect(W - 33, 0, 33, H);
+    ctx.strokeStyle = '#625f53';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(17, 17, W - 34, H - 34);
+    ctx.strokeStyle = 'rgba(207, 190, 149, .22)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(35, 40, W - 70, H - 78);
+    drawWallOrnaments();
+    drawFloorMarkings();
+  }
+
+  function drawWallOrnaments() {
+    for (const x of [70, 260, 480, 700, 890]) {
+      ctx.fillStyle = '#555248';
+      ctx.fillRect(x - 19, 2, 38, 34);
+      ctx.fillStyle = '#292a26';
+      ctx.fillRect(x - 13, 5, 26, 27);
+      ctx.strokeStyle = 'rgba(221, 184, 122, .34)';
+      ctx.strokeRect(x - 10, 8, 20, 20);
+      ctx.fillStyle = '#b36d3e';
+      ctx.fillRect(x - 1, 13, 2, 10);
+      ctx.fillRect(x - 5, 17, 10, 2);
+    }
+    for (const x of [50, 910]) {
+      ctx.fillStyle = '#514f46';
+      ctx.fillRect(x - 5, 78, 10, 142);
+      for (let y = 82; y < 220; y += 14) {
+        ctx.fillStyle = y % 2 ? '#716b5d' : '#373832';
+        ctx.fillRect(x - 8, y, 16, 3);
+      }
+    }
+  }
+
+  function drawFloorMarkings() {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(205, 154, 97, .16)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(480, 336, 145, 0, Math.PI * 2);
+    ctx.arc(480, 336, 156, 0, Math.PI * 2);
+    for (let i = 0; i < 12; i += 1) {
+      const angle = i * Math.PI / 6;
+      ctx.moveTo(480 + Math.cos(angle) * 145, 336 + Math.sin(angle) * 145);
+      ctx.lineTo(480 + Math.cos(angle) * 156, 336 + Math.sin(angle) * 156);
+    }
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(218, 164, 104, .28)';
+    ctx.font = '12px Georgia';
+    ctx.textAlign = 'center';
+    ctx.fillText('✦', 480, 343);
+    ctx.restore();
+  }
+
+  function drawFurnace(item, index) {
+    const x = item.x; const y = item.y; const w = item.w; const h = item.h;
+    ctx.save();
+    const flicker = .9 + Math.sin(elapsed * 4 + index) * .06 + Math.sin(elapsed * 7 + index) * .025;
+    const glow = ctx.createRadialGradient(x + w / 2, y + h + 18, 8, x + w / 2, y + h + 18, 104);
+    glow.addColorStop(0, `rgba(242, 111, 42, ${.25 * flicker})`);
+    glow.addColorStop(1, 'rgba(242, 111, 42, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - 42, y + 49, w + 84, 125);
+
+    roundedRect(x - 4, y - 6, w + 8, h + 13, 5, '#696457', '#928573');
+    roundedRect(x + 7, y + 3, w - 14, h - 4, 4, '#322f29', '#292721');
+    ctx.fillStyle = '#171715';
+    ctx.beginPath();
+    ctx.ellipse(x + w / 2, y + 59, 34, 36, 0, Math.PI, 0);
+    ctx.lineTo(x + w / 2 + 34, y + h - 1);
+    ctx.lineTo(x + w / 2 - 34, y + h - 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x + 20, y + 35, w - 40, 47);
+    ctx.clip();
+    const fire = ctx.createLinearGradient(0, y + 35, 0, y + 86);
+    fire.addColorStop(0, '#ffdd83');
+    fire.addColorStop(.35, '#f18835');
+    fire.addColorStop(1, '#a63b1e');
+    ctx.fillStyle = fire;
+    ctx.beginPath();
+    ctx.moveTo(x + 20, y + 80);
+    ctx.quadraticCurveTo(x + 30, y + 52 + Math.sin(elapsed * 5 + index) * 4, x + 44, y + 80);
+    ctx.quadraticCurveTo(x + 58, y + 42 + Math.sin(elapsed * 4 + index) * 5, x + 68, y + 80);
+    ctx.quadraticCurveTo(x + 80, y + 53 + Math.sin(elapsed * 6 + index) * 4, x + w - 20, y + 80);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#8f806b';
+    ctx.fillRect(x - 9, y + h, w + 18, 7);
+    ctx.fillStyle = '#3b3933';
+    for (let i = 0; i < 4; i += 1) ctx.fillRect(x + 8 + i * 27, y + 8, 2, h - 10);
+    ctx.fillStyle = '#c9a678';
+    for (const bx of [x + 5, x + w - 5]) {
+      ctx.beginPath(); ctx.arc(bx, y + 6, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx, y + h - 3, 2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawPot(x, y, scale = 1, color = '#b86d43') {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = 'rgba(0, 0, 0, .3)';
+    ctx.beginPath(); ctx.ellipse(0, 3, 27, 8, 0, 0, Math.PI * 2); ctx.fill();
+    const clay = ctx.createLinearGradient(-18, 0, 18, 0);
+    clay.addColorStop(0, '#714633'); clay.addColorStop(.35, color); clay.addColorStop(1, '#70442f');
+    ctx.fillStyle = clay;
+    ctx.beginPath();
+    ctx.moveTo(-20, -35); ctx.quadraticCurveTo(-13, -31, -15, -20);
+    ctx.lineTo(-22, -6); ctx.quadraticCurveTo(-23, 0, 0, 0);
+    ctx.quadraticCurveTo(23, 0, 22, -6); ctx.lineTo(15, -20);
+    ctx.quadraticCurveTo(13, -31, 20, -35); ctx.lineTo(20, -40);
+    ctx.lineTo(-20, -40); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#51372b';
+    ctx.fillRect(-21, -42, 42, 6);
+    ctx.fillStyle = 'rgba(245, 183, 121, .38)';
+    ctx.fillRect(-14, -29, 2, 20);
+    ctx.strokeStyle = 'rgba(61, 43, 33, .6)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-15, -17); ctx.quadraticCurveTo(0, -11, 15, -17); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawTable(item) {
+    const { x, y, w, h } = item;
+    ctx.fillStyle = 'rgba(0, 0, 0, .24)'; ctx.fillRect(x - 5, y + h - 5, w + 10, 12);
+    ctx.fillStyle = '#544638'; ctx.fillRect(x + 8, y + 12, 8, h + 7); ctx.fillRect(x + w - 16, y + 12, 8, h + 7);
+    ctx.fillStyle = '#856b4e'; ctx.fillRect(x, y, w, 17);
+    ctx.fillStyle = '#ab8d62'; ctx.fillRect(x + 2, y + 1, w - 4, 4);
+    ctx.fillStyle = '#3d3329'; ctx.fillRect(x + 10, y + 8, w - 20, 2);
+    drawPot(x + w / 2, y + 6, .43, '#a66242');
+  }
+
+  function drawPillar(item) {
+    const { x, y, w, h } = item;
+    ctx.fillStyle = 'rgba(0, 0, 0, .3)'; ctx.fillRect(x - 5, y + h - 2, w + 10, 8);
+    ctx.fillStyle = '#625e52'; ctx.fillRect(x + 6, y + 5, w - 12, h - 6);
+    ctx.fillStyle = '#817866'; ctx.fillRect(x, y + 4, w, 9); ctx.fillRect(x + 3, y + h - 7, w - 6, 8);
+    ctx.fillStyle = '#343530'; ctx.fillRect(x + 14, y + 14, w - 28, h - 22);
+    ctx.strokeStyle = 'rgba(219, 173, 112, .48)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(x + w / 2, y + h / 2, 13, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#bd7644'; ctx.fillRect(x + w / 2 - 2, y + h / 2 - 2, 4, 4);
+  }
+
+  function drawProps() {
+    obstacles.forEach((item, index) => {
+      if (item.kind === 'furnace') drawFurnace(item, index);
+      else if (item.kind === 'table') drawTable(item);
+      else if (item.kind === 'pillar') drawPillar(item);
+      else drawPot(item.x + item.w / 2, item.y + item.h, item.w > 50 ? .92 : .66, index % 2 ? '#a45e40' : '#b57648');
+    });
+    drawFloorBrazier(480, 80);
+    drawFloorBrazier(480, 526);
+  }
+
+  function drawFloorBrazier(x, y) {
+    ctx.save();
+    ctx.fillStyle = '#77705e';
+    ctx.fillRect(x - 20, y - 4, 40, 9);
+    ctx.fillStyle = '#45433b';
+    ctx.fillRect(x - 15, y + 5, 30, 5);
+    ctx.fillStyle = '#cb7542';
+    ctx.beginPath(); ctx.moveTo(x - 7, y - 5); ctx.quadraticCurveTo(x - 9, y - 25, x, y - 18); ctx.quadraticCurveTo(x + 8, y - 28, x + 6, y - 5); ctx.fill();
+    ctx.fillStyle = '#ffcb79'; ctx.beginPath(); ctx.ellipse(x, y - 6, 3, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSeal(seal, index) {
+    if (seal.collected) return;
+    const bob = Math.sin(elapsed * 2.5 + index * 1.7) * 4;
+    const x = seal.x; const y = seal.y + bob;
+    ctx.save();
+    ctx.shadowColor = '#f4a754'; ctx.shadowBlur = 16;
+    ctx.fillStyle = 'rgba(238, 156, 79, .18)';
+    ctx.beginPath(); ctx.arc(x, y, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(x, y); ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = '#efb96b'; ctx.fillRect(-7, -7, 14, 14);
+    ctx.fillStyle = '#75422c'; ctx.fillRect(-3, -3, 6, 6);
+    ctx.restore();
+  }
+
+  function drawPlayer() {
+    const bob = mode === 'playing' && (keys.has('w') || keys.has('a') || keys.has('s') || keys.has('d') || keys.has('arrowup') || keys.has('arrowdown') || keys.has('arrowleft') || keys.has('arrowright')) ? Math.sin(player.walk * 13) * 1.8 : 0;
+    const x = player.x; const y = player.y + bob;
+    ctx.save();
+    if (player.invulnerable > 0 && Math.floor(elapsed * 13) % 2 === 0) ctx.globalAlpha = .45;
+    ctx.translate(x, y);
+    ctx.scale(player.facing, 1);
+    ctx.fillStyle = 'rgba(0, 0, 0, .35)';
+    ctx.beginPath(); ctx.ellipse(0, 12, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#392d25';
+    ctx.fillRect(-9, 6, 7, 8); ctx.fillRect(3, 6, 7, 8);
+    ctx.fillStyle = '#25231f';
+    ctx.fillRect(-11, 12, 10, 4); ctx.fillRect(2, 12, 10, 4);
+    ctx.fillStyle = '#b76840';
+    ctx.beginPath(); ctx.moveTo(-10, -1); ctx.lineTo(-8, -8); ctx.lineTo(9, -8); ctx.lineTo(11, 3); ctx.lineTo(7, 9); ctx.lineTo(-8, 9); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#df9b5b'; ctx.fillRect(-8, -6, 3, 11);
+    ctx.fillStyle = '#455d55';
+    ctx.beginPath(); ctx.moveTo(-9, -10); ctx.lineTo(-7, -19); ctx.lineTo(7, -19); ctx.lineTo(10, -10); ctx.lineTo(6, -7); ctx.lineTo(-7, -7); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#7f9b7c'; ctx.fillRect(-6, -17, 3, 10);
+    ctx.fillStyle = '#d7ad7d';
+    ctx.beginPath(); ctx.ellipse(0, -21, 7, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#30302b';
+    ctx.beginPath(); ctx.moveTo(-8, -23); ctx.quadraticCurveTo(-5, -33, 4, -30); ctx.lineTo(8, -23); ctx.lineTo(1, -25); ctx.lineTo(-4, -21); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d87f4c'; ctx.fillRect(3, -24, 5, 2);
+    ctx.fillStyle = '#47362b'; ctx.fillRect(2, -21, 2, 2);
+    ctx.fillStyle = '#a85e3c'; ctx.fillRect(9, -5, 4, 10);
+    ctx.fillStyle = '#d69c5c'; ctx.fillRect(9, -7, 5, 4);
+    ctx.restore();
+  }
+
+  function drawScene() {
+    drawBackground();
+    drawProps();
+    seals.forEach(drawSeal);
+    drawPlayer();
+    if (mode === 'title' || mode === 'instructions') {
+      const vignette = ctx.createLinearGradient(0, 0, W, 0);
+      vignette.addColorStop(0, 'rgba(10, 11, 10, .58)');
+      vignette.addColorStop(.52, 'rgba(10, 11, 10, .16)');
+      vignette.addColorStop(1, 'rgba(10, 11, 10, .02)');
+      ctx.fillStyle = vignette; ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  function overlaps(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  function blocked(x, y) {
+    const box = { x: x - player.w / 2, y: y - player.h / 2, w: player.w, h: player.h };
+    return walls.some(wall => overlaps(box, wall)) || obstacles.some(item => overlaps(box, item));
+  }
+
+  function showToast(message) {
+    toast.textContent = message;
+    toast.classList.add('visible');
+    toastTimer = 1.7;
+  }
+
+  function updateHud() {
+    scoreValue.textContent = String(player.score).padStart(2, '0');
+    healthIcons.innerHTML = `${'<span>◆</span>'.repeat(player.health)}${'<span class="lost-heart">◇</span>'.repeat(3 - player.health)}`;
+    healthIcons.setAttribute('aria-label', `${player.health} health remaining`);
+  }
+
+  function finish(won) {
+    mode = won ? 'won' : 'lost';
+    hud.hidden = true;
+    document.getElementById('result-kicker').textContent = won ? 'THE KILN REMEMBERS' : 'THE EMBERS FADE';
+    document.getElementById('result-title').innerHTML = won ? 'A fire<br><em>rekindled.</em>' : 'Ashes<br><em>and echoes.</em>';
+    document.getElementById('result-copy').textContent = won
+      ? 'All five seals are gathered. The old chamber stirs to life.'
+      : 'The furnace heat was too much. The chamber will wait for you.';
+    resultScreen.hidden = false;
+  }
+
+  function resetGame() {
+    player.x = 480; player.y = 336; player.health = 3; player.score = 0; player.invulnerable = 0; player.walk = 0;
+    seals.forEach(seal => { seal.collected = false; });
+    keys.clear();
+    updateHud();
+  }
+
+  function startGame() {
+    resetGame();
+    mode = 'playing';
+    startScreen.hidden = true;
+    instructionsScreen.hidden = true;
+    resultScreen.hidden = true;
+    hud.hidden = false;
+    showToast('FIND THE FIVE KILN SEALS');
+  }
+
+  function update(dt) {
+    if (mode !== 'playing') return;
+    let dx = 0; let dy = 0;
+    if (keys.has('a') || keys.has('arrowleft')) dx -= 1;
+    if (keys.has('d') || keys.has('arrowright')) dx += 1;
+    if (keys.has('w') || keys.has('arrowup')) dy -= 1;
+    if (keys.has('s') || keys.has('arrowdown')) dy += 1;
+    if (dx || dy) {
+      const magnitude = Math.hypot(dx, dy);
+      dx = dx / magnitude * player.speed * dt;
+      dy = dy / magnitude * player.speed * dt;
+      player.walk += dt;
+      if (dx !== 0) player.facing = Math.sign(dx);
+    }
+    const nextX = player.x + dx;
+    if (!blocked(nextX, player.y)) player.x = nextX;
+    const nextY = player.y + dy;
+    if (!blocked(player.x, nextY)) player.y = nextY;
+
+    const box = { x: player.x - player.w / 2, y: player.y - player.h / 2, w: player.w, h: player.h };
+    seals.forEach(seal => {
+      if (!seal.collected && Math.hypot(player.x - seal.x, player.y - seal.y) < 23) {
+        seal.collected = true;
+        player.score += 100;
+        updateHud();
+        showToast(`KILN SEAL RECOVERED  ·  ${player.score / 100} / 5`);
+        if (seals.every(item => item.collected)) finish(true);
+      }
+    });
+
+    const inHeat = heatZones.some(zone => overlaps(box, zone));
+    if (player.invulnerable > 0) player.invulnerable = Math.max(0, player.invulnerable - dt);
+    if (inHeat && player.invulnerable <= 0) {
+      damageTimer += dt;
+      if (damageTimer >= .55) {
+        damageTimer = 0;
+        player.health -= 1;
+        player.invulnerable = 1.1;
+        updateHud();
+        showToast('THE HEAT BITES  ·  STEP AWAY');
+        if (player.health <= 0) finish(false);
+      }
+    } else {
+      damageTimer = 0;
+    }
+  }
+
+  function frame(timestamp) {
+    const dt = Math.min((timestamp - lastTime) / 1000 || 0, .04);
+    lastTime = timestamp;
+    elapsed += dt;
+    if (toastTimer > 0) {
+      toastTimer -= dt;
+      if (toastTimer <= 0) toast.classList.remove('visible');
+    }
+    update(dt);
+    drawScene();
+    requestAnimationFrame(frame);
+  }
+
+  document.getElementById('play-button').addEventListener('click', startGame);
+  document.getElementById('instructions-play-button').addEventListener('click', startGame);
+  document.getElementById('instructions-button').addEventListener('click', () => {
+    startScreen.hidden = true;
+    instructionsScreen.hidden = false;
+    mode = 'instructions';
+  });
+  document.getElementById('back-button').addEventListener('click', () => {
+    instructionsScreen.hidden = true;
+    startScreen.hidden = false;
+    mode = 'title';
+  });
+  document.getElementById('restart-button').addEventListener('click', startGame);
+  document.getElementById('title-button').addEventListener('click', () => {
+    resultScreen.hidden = true;
+    startScreen.hidden = false;
+    mode = 'title';
+  });
+
+  window.addEventListener('keydown', event => {
+    const key = event.key.toLowerCase();
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) event.preventDefault();
+    keys.add(key);
+  });
+  window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
+  window.addEventListener('blur', () => keys.clear());
+
+  updateHud();
+  drawScene();
+  requestAnimationFrame(frame);
+})();
