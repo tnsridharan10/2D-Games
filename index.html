@@ -86,12 +86,13 @@
 
       <section id="level4-screen" class="screen-panel compact-panel" aria-labelledby="level4-title" hidden>
         <div class="panel-rule"><span>CHAPTER IV · FIELD NOTES</span><span>✦</span></div>
-        <h2 id="level4-title">Beyond the<br><em>Shadow Chamber.</em></h2>
-        <p class="panel-copy">The Shadow Chamber is behind you. Your next trial awaits beyond the kiln.</p>
+        <h2 id="level4-title">The Chronograph<br><em>Fortress.</em></h2>
+        <p class="panel-copy">Recover five embers, then sync four independent chronograph laps to the 720 ms master beat. Tune relays I–IV at 0.00, +0.18, +0.36 and +0.54 seconds within 40 seconds. Reach the north gate before the four-minute timer expires. The three-second shadow replay and four moving thermal cracks remain active; checkpoints restore full health and preserve finished stages.</p>
         <div class="panel-actions">
+          <button id="start-level4-button" class="button button-primary" type="button"><span aria-hidden="true">▶</span> Enter the Fortress</button>
           <button id="level4-title-button" class="button button-quiet" type="button"><span aria-hidden="true">←</span> Return to Title</button>
         </div>
-        <div class="panel-foot"><span>LEVEL 03 COMPLETE</span><span>✦</span></div>
+        <div class="panel-foot"><span>LEVEL 04 · THE CHRONOGRAPH FORTRESS</span><span>✦</span></div>
       </section>
 
       <div id="hud" class="hud" hidden aria-live="polite">
@@ -104,10 +105,21 @@
           <div id="beat-ring" class="beat-ring"><span id="beat-countdown">0.80</span><i class="beat-target beat-target-main" aria-hidden="true"></i><i class="beat-target beat-target-half" aria-hidden="true"></i><i class="beat-target beat-target-third" aria-hidden="true"></i><i class="beat-target beat-target-two-thirds" aria-hidden="true"></i></div>
           <span id="beat-caption" class="beat-caption">WAIT FOR THE PULSE</span>
           <span id="relay-window" class="relay-window" hidden>RELAY WINDOW <b id="relay-countdown">45.0</b>s</span>
-          <div id="relay-sequence" class="relay-sequence" hidden aria-label="Upcoming relay timing">
-            <span data-relay-step="0">I <b>0.00</b></span>
-            <span data-relay-step="1">II <b>+0.27</b></span>
-            <span data-relay-step="2">III <b>+0.53</b></span>
+          <div id="relay-sequence" class="relay-sequence" hidden aria-label="Upcoming relay timing"></div>
+          <div id="lap-indicators" class="lap-indicators" hidden aria-label="Four independent chronograph lap indicators">
+            <span class="lap-caption">INDEPENDENT LAP HANDS</span>
+            <span class="lap-indicator" data-lap-index="0" role="img" aria-label="Lap I">
+              <i class="lap-dial" aria-hidden="true"><b class="lap-hand"></b><em></em></i><b class="lap-name">I</b>
+            </span>
+            <span class="lap-indicator" data-lap-index="1" role="img" aria-label="Lap II">
+              <i class="lap-dial" aria-hidden="true"><b class="lap-hand"></b><em></em></i><b class="lap-name">II</b>
+            </span>
+            <span class="lap-indicator" data-lap-index="2" role="img" aria-label="Lap III">
+              <i class="lap-dial" aria-hidden="true"><b class="lap-hand"></b><em></em></i><b class="lap-name">III</b>
+            </span>
+            <span class="lap-indicator" data-lap-index="3" role="img" aria-label="Lap IV">
+              <i class="lap-dial" aria-hidden="true"><b class="lap-hand"></b><em></em></i><b class="lap-name">IV</b>
+            </span>
           </div>
         </div>
       </div>

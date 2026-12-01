@@ -38,14 +38,20 @@
   const relayWindow = document.getElementById('relay-window');
   const relayCountdown = document.getElementById('relay-countdown');
   const relaySequence = document.getElementById('relay-sequence');
+  const lapIndicators = document.getElementById('lap-indicators');
   const W = canvas.width;
   const H = canvas.height;
   const BEAT_INTERVAL_MS = 800;
+  const LEVEL_FOUR_BEAT_INTERVAL_MS = 720;
   const PERFECT_WINDOW_MS = 80;
   const GOOD_WINDOW_MS = 190;
+  const LEVEL_FOUR_PERFECT_WINDOW_MS = 55;
+  const LEVEL_FOUR_GOOD_WINDOW_MS = 135;
   const LEVEL_TWO_RELAY_WINDOW_MS = 45000;
+  const LEVEL_FOUR_RELAY_WINDOW_MS = 40000;
   const LEVEL_TWO_TIME_LIMIT_MS = 180000;
   const LEVEL_THREE_TIME_LIMIT_MS = 240000;
+  const LEVEL_FOUR_TIME_LIMIT_MS = 240000;
   const THERMAL_CRACK_CYCLE_SECONDS = 7;
   const THERMAL_CRACK_WARNING_SECONDS = 2.2;
   const THERMAL_CRACK_ACTIVE_SECONDS = 2.5;
@@ -185,6 +191,76 @@
     { x: 720, y: 330, label: 'III', phaseOffsetMs: BEAT_INTERVAL_MS * 2 / 3, accent: '#d8b8ff', synchronized: false, feedbackUntil: 0, activatedAt: 0 }
   ];
   const levelThreeExit = levelTwoExit;
+  const levelFourWalls = levelTwoWalls;
+  const levelFourObstacles = [
+    { x: 86, y: 136, w: 86, h: 86, kind: 'gear' },
+    { x: 788, y: 136, w: 86, h: 86, kind: 'gear' },
+    { x: 154, y: 386, w: 86, h: 86, kind: 'gear' },
+    { x: 720, y: 386, w: 86, h: 86, kind: 'gear' },
+    { x: 408, y: 190, w: 144, h: 72, kind: 'gear' }
+  ];
+  const levelFourThermalCracks = [
+    {
+      label: 'WEST ESCAPEMENT',
+      orientation: 'horizontal',
+      width: 118,
+      height: 16,
+      path: [{ x: 214, y: 300 }, { x: 382, y: 300 }],
+      segmentSeconds: 1.8,
+      pathOffset: .2,
+      startDelay: 0
+    },
+    {
+      label: 'VERTICAL PISTON',
+      orientation: 'vertical',
+      width: 16,
+      height: 108,
+      path: [{ x: 600, y: 270 }, { x: 600, y: 414 }],
+      segmentSeconds: 1.7,
+      pathOffset: .9,
+      startDelay: 1.8
+    },
+    {
+      label: 'LOWER GEARLINE',
+      orientation: 'horizontal',
+      width: 126,
+      height: 16,
+      path: [{ x: 330, y: 482 }, { x: 500, y: 482 }, { x: 552, y: 516 }, { x: 402, y: 516 }],
+      segmentSeconds: 1.25,
+      pathOffset: .6,
+      startDelay: 4.6
+    },
+    {
+      label: 'EAST CROSSBEAM',
+      orientation: 'horizontal',
+      width: 108,
+      height: 16,
+      path: [{ x: 606, y: 228 }, { x: 770, y: 228 }],
+      segmentSeconds: 1.6,
+      pathOffset: 1.2,
+      startDelay: 6.8
+    }
+  ];
+  const levelFourSeals = [
+    { x: 220, y: 108, collected: false },
+    { x: 740, y: 108, collected: false },
+    { x: 180, y: 510, collected: false },
+    { x: 780, y: 510, collected: false },
+    { x: 480, y: 96, collected: false }
+  ];
+  const levelFourNodes = [
+    { x: 300, y: 300, label: 'I', speed: 1.12, offset: 0, phaseOffsetMs: 0, accent: '#e4b46e', markedAngle: null, synchronized: false, feedbackUntil: 0 },
+    { x: 420, y: 300, label: 'II', speed: -1.31, offset: .8, phaseOffsetMs: LEVEL_FOUR_BEAT_INTERVAL_MS / 4, accent: '#a8c6c7', markedAngle: null, synchronized: false, feedbackUntil: 0 },
+    { x: 540, y: 300, label: 'III', speed: .93, offset: 1.6, phaseOffsetMs: LEVEL_FOUR_BEAT_INTERVAL_MS / 2, accent: '#d49b71', markedAngle: null, synchronized: false, feedbackUntil: 0 },
+    { x: 660, y: 300, label: 'IV', speed: -1.04, offset: 2.4, phaseOffsetMs: LEVEL_FOUR_BEAT_INTERVAL_MS * 3 / 4, accent: '#b5c78c', markedAngle: null, synchronized: false, feedbackUntil: 0 }
+  ];
+  const levelFourRelays = [
+    { x: 160, y: 322, label: 'I', phaseOffsetMs: 0, accent: '#e4b46e', synchronized: false, feedbackUntil: 0, activatedAt: 0 },
+    { x: 362, y: 440, label: 'II', phaseOffsetMs: LEVEL_FOUR_BEAT_INTERVAL_MS / 4, accent: '#a8c6c7', synchronized: false, feedbackUntil: 0, activatedAt: 0 },
+    { x: 598, y: 440, label: 'III', phaseOffsetMs: LEVEL_FOUR_BEAT_INTERVAL_MS / 2, accent: '#d49b71', synchronized: false, feedbackUntil: 0, activatedAt: 0 },
+    { x: 800, y: 322, label: 'IV', phaseOffsetMs: LEVEL_FOUR_BEAT_INTERVAL_MS * 3 / 4, accent: '#b5c78c', synchronized: false, feedbackUntil: 0, activatedAt: 0 }
+  ];
+  const levelFourExit = levelTwoExit;
   const SHADOW_TUTORIAL_SECONDS = 10;
   const SHADOW_TRAIL_DELAY_SECONDS = 3;
   const SHADOW_TRAIL_VISUAL_SECONDS = 1.2;
@@ -216,21 +292,63 @@
   let exitUnlocked = false;
   let relayDeadlineMs = 0;
   let levelDeadlineMs = 0;
-  let levelThreeCheckpoint = null;
+  let levelCheckpoint = null;
+
+  function getBeatIntervalMs() {
+    return level === 4 ? LEVEL_FOUR_BEAT_INTERVAL_MS : BEAT_INTERVAL_MS;
+  }
+
+  function getPerfectWindowMs() {
+    return level === 4 ? LEVEL_FOUR_PERFECT_WINDOW_MS : PERFECT_WINDOW_MS;
+  }
+
+  function getGoodWindowMs() {
+    return level === 4 ? LEVEL_FOUR_GOOD_WINDOW_MS : GOOD_WINDOW_MS;
+  }
+
+  function getRelayWindowMs() {
+    return level === 4 ? LEVEL_FOUR_RELAY_WINDOW_MS : LEVEL_TWO_RELAY_WINDOW_MS;
+  }
+
+  function getLevelTimeLimitMs() {
+    if (level === 2) return LEVEL_TWO_TIME_LIMIT_MS;
+    if (level === 3) return LEVEL_THREE_TIME_LIMIT_MS;
+    return LEVEL_FOUR_TIME_LIMIT_MS;
+  }
+
+  function getMovingThermalCracks() {
+    return level === 4 ? levelFourThermalCracks : levelThreeThermalCracks;
+  }
 
   function getBeatState(nowMs = performance.now(), phaseOffsetMs = 0) {
-    if (beatEpoch === 0) return { phaseMs: 0, deltaMs: 0, untilNextMs: BEAT_INTERVAL_MS, pulse: 0 };
-    const phaseMs = ((nowMs - beatEpoch - phaseOffsetMs) % BEAT_INTERVAL_MS + BEAT_INTERVAL_MS) % BEAT_INTERVAL_MS;
-    const deltaMs = phaseMs <= BEAT_INTERVAL_MS / 2 ? phaseMs : phaseMs - BEAT_INTERVAL_MS;
+    const intervalMs = getBeatIntervalMs();
+    if (beatEpoch === 0) return { phaseMs: 0, deltaMs: 0, untilNextMs: intervalMs, pulse: 0 };
+    const phaseMs = ((nowMs - beatEpoch - phaseOffsetMs) % intervalMs + intervalMs) % intervalMs;
+    const deltaMs = phaseMs <= intervalMs / 2 ? phaseMs : phaseMs - intervalMs;
     return {
       phaseMs,
       deltaMs,
-      untilNextMs: BEAT_INTERVAL_MS - phaseMs,
+      untilNextMs: intervalMs - phaseMs,
       pulse: Math.exp(-phaseMs / 105)
     };
   }
 
+  function updateLapIndicators(nowMs) {
+    lapIndicators.hidden = level !== 4;
+    if (level !== 4) return;
+    lapIndicators.querySelectorAll('[data-lap-index]').forEach((indicator, index) => {
+      const node = chronographNodes[index];
+      if (!node) return;
+      const beat = getBeatState(nowMs, node.phaseOffsetMs);
+      indicator.style.setProperty('--lap-angle', `${beat.phaseMs / getBeatIntervalMs() * 360}deg`);
+      indicator.classList.toggle('window-good', Math.abs(beat.deltaMs) <= getGoodWindowMs());
+      indicator.classList.toggle('synced', node.synchronized);
+      indicator.setAttribute('aria-label', `Lap ${node.label}: ${node.synchronized ? 'synchronized' : `${Math.round(beat.untilNextMs)} milliseconds to beat`}`);
+    });
+  }
+
   function updateBeatIndicator(nowMs) {
+    updateLapIndicators(nowMs);
     if (mode !== 'playing') return;
     const pendingRelay = relays.find(relay => !relay.synchronized);
     const nearbyRelay = gamePhase === 'relays'
@@ -244,14 +362,14 @@
     const targetBeat = target ? getBeatState(nowMs, target.phaseOffsetMs || 0) : masterBeat;
     const distance = Math.abs(targetBeat.deltaMs);
     beatCountdown.textContent = (targetBeat.untilNextMs / 1000).toFixed(2);
-    beatIndicator.classList.toggle('window-perfect', distance <= PERFECT_WINDOW_MS);
-    beatIndicator.classList.toggle('window-good', distance > PERFECT_WINDOW_MS && distance <= GOOD_WINDOW_MS);
-    const timingLabel = distance <= PERFECT_WINDOW_MS
+    beatIndicator.classList.toggle('window-perfect', distance <= getPerfectWindowMs());
+    beatIndicator.classList.toggle('window-good', distance > getPerfectWindowMs() && distance <= getGoodWindowMs());
+    const timingLabel = distance <= getPerfectWindowMs()
       ? 'PERFECT WINDOW'
-      : distance <= GOOD_WINDOW_MS ? 'GOOD WINDOW' : 'NEXT BEAT';
+      : distance <= getGoodWindowMs() ? 'GOOD WINDOW' : 'NEXT BEAT';
     beatCaption.textContent = nearbyRelay
       ? `RELAY ${nearbyRelay.label} · ${timingLabel}`
-      : nearbyNode && level >= 2 ? `NODE ${nearbyNode.label} · ${timingLabel}` : timingLabel;
+      : nearbyNode && level >= 2 ? `NODE ${nearbyNode.label} · ${timingLabel}` : level === 4 ? `FOUR-LAP MASTER · ${timingLabel}` : timingLabel;
     beatRing.style.transform = `scale(${(1 + targetBeat.pulse * .18).toFixed(3)})`;
     beatRing.style.boxShadow = `0 0 ${8 + targetBeat.pulse * 20}px rgba(221, 145, 75, ${(0.16 + targetBeat.pulse * .56).toFixed(2)})`;
   }
@@ -267,15 +385,18 @@
   }
 
   function updateLevelTimer(nowMs) {
-    if ((level !== 2 && level !== 3) || mode !== 'playing') return;
+    if (level < 2 || mode !== 'playing') return;
     const remainingMs = Math.max(0, levelDeadlineMs - nowMs);
     const remainingSeconds = Math.ceil(remainingMs / 1000);
     levelTimerValue.textContent = `${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, '0')}`;
     levelTimerValue.classList.toggle('urgent', remainingMs <= 30000);
     if (remainingMs === 0) {
-      finish(false, level === 3
-        ? 'The Shadow Chamber timer expired. Resume from your latest checkpoint and try again.'
-        : 'The passage timer expired before you reached the kiln exit. Try again.');
+      const reason = level === 4
+        ? 'The Chronograph Fortress timer expired. Resume from your latest checkpoint and try again.'
+        : level === 3
+          ? 'The Shadow Chamber timer expired. Resume from your latest checkpoint and try again.'
+          : 'The passage timer expired before you reached the kiln exit. Try again.';
+      finish(false, reason);
     }
   }
 
@@ -297,7 +418,7 @@
   }
 
   function updateShadow(dt) {
-    if (level !== 3) return;
+    if (level < 3) return;
     shadowTime += dt;
     shadowTrail.push({ time: shadowTime, x: player.x, y: player.y });
     const oldestTrailTime = shadowTime - SHADOW_TRAIL_DELAY_SECONDS - SHADOW_TRAIL_VISUAL_SECONDS;
@@ -333,6 +454,10 @@
     }
     if (level === 3) {
       drawShadowChamberBackground();
+      return;
+    }
+    if (level === 4) {
+      drawChronographFortressBackground();
       return;
     }
     const floor = ctx.createLinearGradient(0, 30, 0, H);
@@ -480,6 +605,65 @@
     ctx.fillText('THE SHADOW CHAMBER', 480, 105);
   }
 
+  function drawChronographFortressBackground() {
+    const floor = ctx.createLinearGradient(0, 30, 0, H);
+    floor.addColorStop(0, '#39434a');
+    floor.addColorStop(.5, '#29343a');
+    floor.addColorStop(1, '#1b2429');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, 0, W, H);
+
+    for (let row = 0; row < 10; row += 1) {
+      for (let col = 0; col < 15; col += 1) {
+        const x = 35 + col * 60;
+        const y = 44 + row * 53;
+        ctx.fillStyle = (row + col) % 2 ? 'rgba(190, 207, 204, .035)' : 'rgba(6, 12, 16, .14)';
+        ctx.fillRect(x, y, 56, 49);
+        ctx.strokeStyle = 'rgba(188, 165, 121, .18)';
+        ctx.strokeRect(x, y, 56, 49);
+        ctx.fillStyle = 'rgba(220, 191, 139, .34)';
+        ctx.fillRect(x + 4, y + 4, 2, 2);
+        ctx.fillRect(x + 50, y + 43, 2, 2);
+      }
+    }
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(202, 165, 104, .16)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(480, 336, 188, 0, Math.PI * 2);
+    ctx.arc(480, 336, 202, 0, Math.PI * 2);
+    ctx.moveTo(278, 336); ctx.lineTo(392, 336);
+    ctx.moveTo(568, 336); ctx.lineTo(682, 336);
+    ctx.moveTo(480, 134); ctx.lineTo(480, 222);
+    ctx.moveTo(480, 450); ctx.lineTo(480, 526);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = '#182126';
+    ctx.fillRect(0, 0, 450, 38);
+    ctx.fillRect(510, 0, W - 510, 38);
+    ctx.fillRect(0, H - 34, W, 34);
+    ctx.fillRect(0, 0, 34, H);
+    ctx.fillRect(W - 34, 0, 34, H);
+    ctx.strokeStyle = '#aa8c5c';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(17, 17, W - 34, H - 34);
+    ctx.strokeStyle = 'rgba(179, 207, 203, .3)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(36, 40, W - 72, H - 80);
+
+    ctx.fillStyle = 'rgba(214, 174, 108, .7)';
+    for (let x = 54; x <= 906; x += 142) {
+      ctx.fillRect(x, 8, 24, 5);
+      ctx.fillRect(x, H - 13, 24, 5);
+    }
+    ctx.textAlign = 'center';
+    ctx.font = '9px "DM Mono", monospace';
+    ctx.fillStyle = 'rgba(205, 220, 208, .76)';
+    ctx.fillText('THE CHRONOGRAPH FORTRESS', 480, 105);
+  }
+
   function drawWallOrnaments() {
     for (const x of [70, 260, 480, 700, 890]) {
       ctx.fillStyle = '#555248';
@@ -565,9 +749,10 @@
   }
 
   function updateMovingThermalCrackHud() {
-    if (level !== 3) return;
-    const activeCount = levelThreeThermalCracks.filter(crack => getMovingThermalCrackPhase(crack) === 'active').length;
-    const warningCount = levelThreeThermalCracks.filter(crack => getMovingThermalCrackPhase(crack) === 'warning').length;
+    if (level < 3) return;
+    const cracks = getMovingThermalCracks();
+    const activeCount = cracks.filter(crack => getMovingThermalCrackPhase(crack) === 'active').length;
+    const warningCount = cracks.filter(crack => getMovingThermalCrackPhase(crack) === 'warning').length;
     thermalStatus.textContent = activeCount > 0 && warningCount > 0
       ? `ACTIVE ${activeCount} · WARNING ${warningCount}`
       : activeCount > 0 ? `THERMAL ACTIVE · ${activeCount} CRACK${activeCount === 1 ? '' : 'S'}`
@@ -629,8 +814,8 @@
   }
 
   function drawMovingThermalCracks(nowMs) {
-    if (level !== 3) return;
-    levelThreeThermalCracks.forEach(crack => {
+    if (level < 3) return;
+    getMovingThermalCracks().forEach(crack => {
       const phase = getMovingThermalCrackPhase(crack);
       if (phase === 'cooldown') return;
 
@@ -1017,13 +1202,13 @@
         return;
       }
       const timingError = Math.abs(getBeatState(nowMs, relay.phaseOffsetMs).deltaMs);
-      if (timingError > GOOD_WINDOW_MS) {
+      if (timingError > getGoodWindowMs()) {
         relay.feedbackUntil = nowMs + 800;
         playTimingTone('MISSED');
         showToast(`MISSED · RELAY ${relay.label} · TARGET +${(relay.phaseOffsetMs / 1000).toFixed(1)}S`);
         return;
       }
-      const grade = timingError <= PERFECT_WINDOW_MS ? 'PERFECT' : 'GOOD';
+      const grade = timingError <= getPerfectWindowMs() ? 'PERFECT' : 'GOOD';
       relay.synchronized = true;
       relay.activatedAt = nowMs;
       relay.feedbackUntil = nowMs + 1000;
@@ -1033,11 +1218,11 @@
         exitUnlocked = true;
         gamePhase = 'exit';
         relayDeadlineMs = 0;
-        saveLevelThreeCheckpoint('EXIT');
+        saveCheckpoint('EXIT');
         updateHud();
         showToast('ALL THREE RELAYS SYNCHRONIZED · KILN EXIT OPEN');
       } else {
-        saveLevelThreeCheckpoint(`RELAY ${relay.label}`);
+        saveCheckpoint(`RELAY ${relay.label}`);
         showToast(`${grade} · RELAY ${relay.label} SYNCHRONIZED`);
       }
       return;
@@ -1067,13 +1252,13 @@
       return;
     }
     const timingError = Math.abs(getBeatState(nowMs, nearestNode.phaseOffsetMs || 0).deltaMs);
-    if (timingError > GOOD_WINDOW_MS) {
+    if (timingError > getGoodWindowMs()) {
       nearestNode.feedbackUntil = nowMs + 800;
       playTimingTone('MISSED');
       showToast(`MISSED · ${nearestNode.label} NODE · TRY NEXT BEAT`);
       return;
     }
-    const grade = timingError <= PERFECT_WINDOW_MS ? 'PERFECT' : 'GOOD';
+    const grade = timingError <= getPerfectWindowMs() ? 'PERFECT' : 'GOOD';
     nearestNode.markedAngle = elapsed * nearestNode.speed + nearestNode.offset;
     nearestNode.synchronized = true;
     nearestNode.feedbackUntil = nowMs + 1000;
@@ -1081,8 +1266,8 @@
     updateHud();
     if (chronographNodes.every(node => node.synchronized)) {
       gamePhase = 'relays';
-      relayDeadlineMs = level >= 2 ? nowMs + LEVEL_TWO_RELAY_WINDOW_MS : 0;
-      saveLevelThreeCheckpoint('CHRONOGRAPH');
+      relayDeadlineMs = level >= 2 ? nowMs + getRelayWindowMs() : 0;
+      saveCheckpoint('CHRONOGRAPH');
       updateHud();
       showToast(`CHRONOGRAPH LOCKED · TUNE ${relays.length} STAGGERED RELAYS`);
     } else {
@@ -1184,14 +1369,54 @@
     ctx.fillStyle = '#bd7644'; ctx.fillRect(x + w / 2 - 2, y + h / 2 - 2, 4, 4);
   }
 
+  function drawGear(item, index) {
+    const centerX = item.x + item.w / 2;
+    const centerY = item.y + item.h / 2;
+    const radius = Math.min(item.w, item.h) * .44;
+    ctx.save();
+    ctx.translate(centerX, centerY);
+    ctx.rotate(elapsed * (index % 2 ? -.16 : .16));
+    ctx.fillStyle = 'rgba(0, 0, 0, .35)';
+    ctx.beginPath();
+    ctx.arc(0, 5, radius + 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#635c4d';
+    for (let tooth = 0; tooth < 12; tooth += 1) {
+      ctx.rotate(Math.PI / 6);
+      ctx.fillRect(-5, -radius - 7, 10, 14);
+    }
+    ctx.fillStyle = '#30383a';
+    ctx.strokeStyle = '#b09260';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(202, 180, 139, .62)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * .62, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#aa8957';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * .23, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#d7bc88';
+    ctx.beginPath();
+    ctx.arc(0, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawProps() {
     obstacles.forEach((item, index) => {
       if (item.kind === 'furnace') drawFurnace(item, index);
       else if (item.kind === 'table') drawTable(item);
       else if (item.kind === 'pillar') drawPillar(item);
+      else if (item.kind === 'gear') drawGear(item, index);
       else drawPot(item.x + item.w / 2, item.y + item.h, item.w > 50 ? .92 : .66, index % 2 ? '#a45e40' : '#b57648');
     });
-    if (level !== 3) {
+    if (level < 3) {
       drawFloorBrazier(480, 80);
       drawFloorBrazier(480, 526);
     }
@@ -1224,7 +1449,7 @@
   }
 
   function drawShadow(nowMs) {
-    if (level !== 3) return;
+    if (level < 3) return;
     const tutorial = shadowTime < SHADOW_TUTORIAL_SECONDS;
     const pulse = .5 + Math.sin(nowMs / 170) * .5;
     const shadowDistance = Math.hypot(player.x - shadow.x, player.y - shadow.y);
@@ -1362,20 +1587,35 @@
     scoreTotal.textContent = String(seals.length).padStart(2, '0');
     syncTotal.textContent = String(chronographNodes.length);
     relayTotal.textContent = String(relays.length);
-    const levelName = level === 3 ? 'THE SHADOW CHAMBER' : level === 2 ? 'THE BURNING PASSAGE' : 'THE FIRST FIRING';
-    const chapterRoman = level === 3 ? 'III' : level === 2 ? 'II' : 'I';
+    const levelName = level === 4 ? 'THE CHRONOGRAPH FORTRESS'
+      : level === 3 ? 'THE SHADOW CHAMBER'
+      : level === 2 ? 'THE BURNING PASSAGE' : 'THE FIRST FIRING';
+    const chapterRoman = level === 4 ? 'IV' : level === 3 ? 'III' : level === 2 ? 'II' : 'I';
     chapterNumber.textContent = String(level).padStart(2, '0');
     chapterName.textContent = levelName;
     chapterLabel.innerHTML = `<span class="live-dot"></span> CHAPTER ${chapterRoman} <b>/</b> ${levelName}`;
     roomCaption.textContent = levelName;
-    controlsCaption.innerHTML = level >= 2
-      ? 'WASD / ARROWS MOVE <b>·</b> E SYNC THREE HANDS &amp; TUNE RELAYS'
-      : 'WASD / ARROWS MOVE <b>·</b> E SYNC BOTH NODES ON BEAT';
+    controlsCaption.innerHTML = level === 4
+      ? 'WASD / ARROWS MOVE <b>·</b> E SYNC FOUR LAPS &amp; TUNE RELAYS'
+      : level >= 2 ? 'WASD / ARROWS MOVE <b>·</b> E SYNC THREE HANDS &amp; TUNE RELAYS'
+        : 'WASD / ARROWS MOVE <b>·</b> E SYNC BOTH NODES ON BEAT';
     hud.classList.toggle('level-two', level === 2);
     hud.classList.toggle('level-three', level === 3);
+    hud.classList.toggle('level-four', level === 4);
     const relayChallengeActive = level >= 2 && gamePhase === 'relays';
     relayWindow.hidden = !relayChallengeActive;
     relaySequence.hidden = !relayChallengeActive;
+    if (relaySequence.childElementCount !== relays.length) {
+      relaySequence.replaceChildren(...relays.map((relay, index) => {
+        const step = document.createElement('span');
+        step.dataset.relayStep = String(index);
+        step.append(document.createTextNode(relay.label));
+        const timing = document.createElement('b');
+        timing.textContent = relay.phaseOffsetMs === 0 ? '0.00' : `+${(relay.phaseOffsetMs / 1000).toFixed(2)}`;
+        step.append(timing);
+        return step;
+      }));
+    }
     const nextRelayIndex = relays.findIndex(relay => !relay.synchronized);
     relaySequence.querySelectorAll('[data-relay-step]').forEach((step, index) => {
       step.classList.toggle('complete', relays[index]?.synchronized === true);
@@ -1402,26 +1642,32 @@
       segment.classList.toggle('filled', index < relayCount);
     });
     relayMeter.setAttribute('aria-label', `${relayCount} of ${relays.length} relays synchronized`);
-    levelTimerLabel.hidden = level !== 2 && level !== 3;
-    levelTimerValue.hidden = level !== 2 && level !== 3;
-    levelTimerLabel.textContent = level === 3 ? 'CHAMBER TIMER' : 'PASSAGE TIMER';
-    checkpointStatus.hidden = level !== 3;
-    shadowStatus.hidden = level !== 3;
-    thermalStatus.hidden = level !== 3;
+    levelTimerLabel.hidden = level < 2;
+    levelTimerValue.hidden = level < 2;
+    levelTimerLabel.textContent = level === 4 ? 'FORTRESS TIMER' : level === 3 ? 'CHAMBER TIMER' : 'PASSAGE TIMER';
+    checkpointStatus.hidden = level < 3;
+    shadowStatus.hidden = level < 3;
+    thermalStatus.hidden = level < 3;
+    lapIndicators.hidden = level !== 4;
   }
 
   function finish(won, reason = '') {
     mode = won ? 'won' : 'lost';
     hud.hidden = true;
     const levelComplete = won && level === 1;
-    const completionTitle = level === 3 ? 'Shadow Chamber<br><em>survived.</em>' : level === 2 ? 'Passage<br><em>conquered.</em>' : 'The kiln<br><em>remembers.</em>';
+    const completionTitle = level === 4 ? 'Chronograph Fortress<br><em>breached.</em>'
+      : level === 3 ? 'Shadow Chamber<br><em>survived.</em>'
+      : level === 2 ? 'Passage<br><em>conquered.</em>' : 'The kiln<br><em>remembers.</em>';
     document.getElementById('result-kicker').textContent = won && level >= 2 ? `LEVEL 0${level} VICTORY` : won ? `LEVEL ${level} COMPLETE` : 'THE EMBERS FADE';
     document.getElementById('result-title').innerHTML = won ? completionTitle : 'Ashes<br><em>and echoes.</em>';
     document.getElementById('result-copy').textContent = won
-      ? level === 3 ? 'The three chronograph nodes and all relays are aligned. You survived the shadow and thermal cracks.' : level === 2 ? 'All three relays are aligned. You escaped the Burning Passage and opened the way to the next chapter.' : 'Both staggered relays are in phase. The south kiln gate stands open.'
+      ? level === 4 ? 'All four lap hands and staggered relays are aligned. You crossed the Chronograph Fortress.'
+        : level === 3 ? 'The three chronograph nodes and all relays are aligned. You survived the shadow and thermal cracks.'
+          : level === 2 ? 'All three relays are aligned. You escaped the Burning Passage and opened the way to the next chapter.'
+            : 'Both staggered relays are in phase. The south kiln gate stands open.'
       : reason || 'The furnace heat was too much. The chamber will wait for you.';
     document.getElementById('restart-button').hidden = levelComplete;
-    const retryLabel = level === 3 && !won ? 'Resume from Checkpoint' : won ? 'Replay Level ' + level : 'Try Again';
+    const retryLabel = level >= 3 && !won ? 'Resume from Checkpoint' : won ? 'Replay Level ' + level : 'Try Again';
     document.getElementById('restart-button').innerHTML = `<span aria-hidden="true">↻</span> ${retryLabel}`;
     document.getElementById('continue-button').hidden = !(won && level === 1);
     document.getElementById('continue-level3-button').hidden = !(won && level === 2);
@@ -1431,9 +1677,9 @@
     resultScreen.hidden = false;
   }
 
-  function saveLevelThreeCheckpoint(label) {
-    if (level !== 3) return;
-    levelThreeCheckpoint = {
+  function saveCheckpoint(label) {
+    if (level < 3) return;
+    levelCheckpoint = {
       label,
       x: player.x,
       y: player.y,
@@ -1470,9 +1716,9 @@
     document.getElementById('title-button').hidden = false;
   }
 
-  function resumeLevelThreeCheckpoint() {
-    const checkpoint = levelThreeCheckpoint;
-    if (!checkpoint) throw new Error('Level 3 checkpoint is unavailable.');
+  function resumeCheckpoint() {
+    const checkpoint = levelCheckpoint;
+    if (!checkpoint) throw new Error(`Level ${level} checkpoint is unavailable.`);
 
     player.x = checkpoint.x;
     player.y = checkpoint.y;
@@ -1499,8 +1745,8 @@
     gamePhase = checkpoint.phase;
     exitUnlocked = checkpoint.exitUnlocked;
     beatEpoch = nowMs;
-    levelDeadlineMs = nowMs + LEVEL_THREE_TIME_LIMIT_MS;
-    relayDeadlineMs = gamePhase === 'relays' ? nowMs + LEVEL_TWO_RELAY_WINDOW_MS : 0;
+    levelDeadlineMs = nowMs + getLevelTimeLimitMs();
+    relayDeadlineMs = gamePhase === 'relays' ? nowMs + getRelayWindowMs() : 0;
     damageTimer = 0;
     thermalHazardTime = 0;
     shadowTime = 0;
@@ -1525,14 +1771,14 @@
     hud.hidden = true;
     mode = 'chapter4';
     chapterNumber.textContent = '04';
-    chapterName.textContent = 'THE NEXT TRIAL';
-    chapterLabel.innerHTML = '<span class="live-dot"></span> CHAPTER IV <b>/</b> THE NEXT TRIAL';
-    roomCaption.textContent = 'CHAPTER IV · THE NEXT TRIAL';
+    chapterName.textContent = 'THE CHRONOGRAPH FORTRESS';
+    chapterLabel.innerHTML = '<span class="live-dot"></span> CHAPTER IV <b>/</b> THE CHRONOGRAPH FORTRESS';
+    roomCaption.textContent = 'CHAPTER IV · THE CHRONOGRAPH FORTRESS';
   }
 
   function configureLevel(levelNumber) {
     level = levelNumber;
-    levelThreeCheckpoint = null;
+    levelCheckpoint = null;
     if (level === 2) {
       walls = levelTwoWalls;
       obstacles = levelTwoObstacles;
@@ -1549,6 +1795,14 @@
       chronographNodes = levelThreeNodes;
       relays = levelThreeRelays;
       kilnExit = levelThreeExit;
+    } else if (level === 4) {
+      walls = levelFourWalls;
+      obstacles = levelFourObstacles;
+      heatZones = [];
+      seals = levelFourSeals;
+      chronographNodes = levelFourNodes;
+      relays = levelFourRelays;
+      kilnExit = levelFourExit;
     } else {
       walls = levelOneWalls;
       obstacles = levelOneObstacles;
@@ -1589,25 +1843,25 @@
     shadow.y = player.y;
     shadow.facing = 1;
     shadowTrail.length = 0;
-    if (level === 3) {
+    if (level >= 3) {
       shadowTrail.push({ time: -SHADOW_TRAIL_DELAY_SECONDS, x: player.x, y: player.y });
       shadowTrail.push({ time: 0, x: player.x, y: player.y });
-      saveLevelThreeCheckpoint('ENTRY');
+      saveCheckpoint('ENTRY');
     }
     keys.clear();
     updateHud();
   }
 
   function startGame() {
-    if (level === 3) levelThreeCheckpoint = null;
+    if (level >= 3) levelCheckpoint = null;
     resetGame();
     beatEpoch = performance.now();
-    levelDeadlineMs = level === 2 ? beatEpoch + LEVEL_TWO_TIME_LIMIT_MS
-      : level === 3 ? beatEpoch + LEVEL_THREE_TIME_LIMIT_MS : 0;
+    levelDeadlineMs = level >= 2 ? beatEpoch + getLevelTimeLimitMs() : 0;
     enterGameplay();
-    showToast(level === 3
-      ? 'SHADOW TUTORIAL · SAFE FOR 10 SECONDS · KEEP MOVING'
-      : level === 2 ? 'FIND FIVE EMBERS · SYNC THREE CHRONOGRAPH HANDS' : 'FIND THE FIVE KILN SEALS');
+    showToast(level === 4
+      ? 'FORTRESS ONLINE · ALIGN FOUR LAPS · SHADOW + THERMAL LIVE'
+      : level === 3 ? 'SHADOW TUTORIAL · SAFE FOR 10 SECONDS · KEEP MOVING'
+        : level === 2 ? 'FIND FIVE EMBERS · SYNC THREE CHRONOGRAPH HANDS' : 'FIND THE FIVE KILN SEALS');
   }
 
   function showLevelTwoIntro() {
@@ -1665,8 +1919,10 @@
         showToast(`${level >= 2 ? 'KILN EMBER' : 'KILN SEAL'} RECOVERED  ·  ${player.score / 100} / ${seals.length}`);
         if (seals.every(item => item.collected)) {
           gamePhase = 'chronograph';
-          saveLevelThreeCheckpoint('EMBER CIRCUIT');
-          showToast(level >= 2 ? 'EMBER CIRCUIT COMPLETE · SYNC THREE STAGGERED HANDS' : 'SEALS COMPLETE · SYNC BOTH CHRONOGRAPH DIALS');
+          saveCheckpoint('EMBER CIRCUIT');
+          showToast(level === 4 ? 'EMBER CIRCUIT COMPLETE · ALIGN FOUR CHRONOGRAPH LAPS'
+            : level >= 2 ? 'EMBER CIRCUIT COMPLETE · SYNC THREE STAGGERED HANDS'
+              : 'SEALS COMPLETE · SYNC BOTH CHRONOGRAPH DIALS');
         }
       }
     });
@@ -1674,10 +1930,10 @@
     const touchingThermalCrack = level === 2 && levelTwoThermalCracks.some(crack =>
       getThermalCrackPhase(crack) === 'active' && overlaps(box, crack)
     );
-    const touchingMovingThermalCrack = level === 3 && levelThreeThermalCracks.some(crack =>
+    const touchingMovingThermalCrack = level >= 3 && getMovingThermalCracks().some(crack =>
       getMovingThermalCrackPhase(crack) === 'active' && overlaps(box, getMovingThermalCrackBounds(crack))
     );
-    const touchingShadow = level === 3
+    const touchingShadow = level >= 3
       && shadowTime >= SHADOW_TUTORIAL_SECONDS
       && Math.hypot(player.x - shadow.x, player.y - shadow.y) <= SHADOW_COLLISION_DISTANCE;
     const inHeat = heatZones.some(zone => overlaps(box, zone)) || touchingThermalCrack || touchingMovingThermalCrack || touchingShadow;
@@ -1694,8 +1950,9 @@
           : touchingMovingThermalCrack ? 'MOVING THERMAL CRACK BURNS · MOVE TO A SAFE TILE'
             : touchingThermalCrack ? 'THERMAL CRACK BURNS  ·  STEP AWAY' : 'THE HEAT BITES  ·  STEP AWAY');
         if (player.health <= 0) {
-          const reason = level === 3
-            ? touchingShadow ? 'The shadow caught you. Keep moving and use the warning to stay ahead.' : 'The moving thermal cracks overwhelmed your health. Watch their warning cycle and move to a safe tile.'
+          const reason = level >= 3
+            ? touchingShadow ? 'The shadow caught you. Keep moving and use the warning to stay ahead.'
+              : 'The moving thermal cracks overwhelmed your health. Watch their warning cycle and move to a safe tile.'
             : undefined;
           finish(false, reason);
         }
@@ -1743,7 +2000,7 @@
     mode = 'title';
   });
   document.getElementById('restart-button').addEventListener('click', () => {
-    if (level === 3 && mode === 'lost') resumeLevelThreeCheckpoint();
+    if (level >= 3 && mode === 'lost') resumeCheckpoint();
     else startGame();
   });
   document.getElementById('continue-button').addEventListener('click', () => {
@@ -1760,6 +2017,10 @@
   document.getElementById('start-level2-button').addEventListener('click', startGame);
   document.getElementById('start-level3-button').addEventListener('click', () => {
     configureLevel(3);
+    startGame();
+  });
+  document.getElementById('start-level4-button').addEventListener('click', () => {
+    configureLevel(4);
     startGame();
   });
   document.getElementById('return-to-title-button').addEventListener('click', () => {

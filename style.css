@@ -125,6 +125,8 @@ kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border:
 .hud.level-two .beat-target-half, .hud.level-three .beat-target-half { display: none; }
 .hud.level-two .beat-target-third, .hud.level-two .beat-target-two-thirds,
 .hud.level-three .beat-target-third, .hud.level-three .beat-target-two-thirds { display: block; }
+.hud.level-four .beat-target-third { top: 50%; left: -3px; transform: translateY(-50%); }
+.hud.level-four .beat-target-two-thirds { top: 50%; left: auto; right: -3px; transform: translateY(-50%); }
 .hud.level-three .beat-target-third { background: #c4a4ec; }
 .hud.level-three .beat-target-two-thirds { background: #d8b8ff; }
 .beat-indicator.window-perfect .beat-ring { border-color: #ffd18c; }
@@ -139,6 +141,18 @@ kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border:
 .relay-sequence span b { display: block; color: inherit; font-size: 6px; font-weight: 400; }
 .relay-sequence span.next { border-color: #ffd18c; color: #ffd18c; box-shadow: 0 0 8px rgba(255, 209, 140, .3); }
 .relay-sequence span.complete { border-color: rgba(131, 189, 164, .55); color: #a7d6a0; }
+.lap-indicators { display: flex; align-items: flex-start; justify-content: center; flex-wrap: wrap; gap: 3px 9px; margin-top: 3px; }
+.lap-caption { width: 100%; color: #aaa08c; font-size: 6px; letter-spacing: .14em; text-align: center; }
+.lap-indicator { display: flex; align-items: center; flex-direction: column; gap: 2px; color: #c6b99f; }
+.lap-dial { position: relative; width: 25px; height: 25px; border: 1px solid rgba(220, 184, 126, .55); border-radius: 50%; background: rgba(26, 24, 20, .84); }
+.lap-hand { position: absolute; bottom: 50%; left: 50%; width: 1px; height: 8px; background: #e4b46e; transform: translateX(-50%) rotate(var(--lap-angle, 0deg)); transform-origin: center bottom; }
+.lap-dial em { position: absolute; top: 50%; left: 50%; width: 3px; height: 3px; border-radius: 50%; background: #f0dfc0; transform: translate(-50%, -50%); }
+.lap-name { color: #c6b99f; font-size: 6px; font-weight: 400; letter-spacing: .08em; }
+.lap-indicator:nth-child(2) .lap-hand { background: #a8c6c7; }
+.lap-indicator:nth-child(3) .lap-hand { background: #d49b71; }
+.lap-indicator:nth-child(4) .lap-hand { background: #b5c78c; }
+.lap-indicator.window-good .lap-dial { border-color: #ffd18c; box-shadow: 0 0 7px rgba(255, 209, 140, .45); }
+.lap-indicator.synced .lap-dial { border-color: #a7d6a0; background: rgba(65, 103, 78, .45); }
 .toast { position: absolute; bottom: 46px; left: 50%; padding: 9px 14px; color: #f5dfc2; background: rgba(24, 21, 17, .86); border: 1px solid rgba(231, 154, 92, .4); font-size: 9px; letter-spacing: .1em; opacity: 0; transform: translate(-50%, 8px); transition: opacity .2s ease, transform .2s ease; pointer-events: none; }
 .toast.visible { opacity: 1; transform: translate(-50%, 0); }
 .frame-caption { position: absolute; right: 12px; bottom: 10px; left: 12px; display: flex; justify-content: space-between; color: rgba(236, 221, 193, .58); font-size: 7px; letter-spacing: .14em; pointer-events: none; }
@@ -187,6 +201,11 @@ kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border:
   .relay-sequence { gap: 2px; }
   .relay-sequence span { min-width: 34px; padding: 2px; font-size: 5px; }
   .relay-sequence span b { font-size: 5px; }
+  .lap-indicators { gap: 2px 5px; }
+  .lap-caption { font-size: 5px; }
+  .lap-dial { width: 20px; height: 20px; }
+  .lap-hand { height: 6px; }
+  .lap-name { font-size: 5px; }
   .frame-caption { font-size: 5px; }
   .site-footer { gap: 8px; font-size: 6px; }
 }
