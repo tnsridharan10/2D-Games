@@ -91,6 +91,7 @@ kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border:
 .hud-group strong i { color: #c47b4b; font-style: normal; }
 .level-timer { font-variant-numeric: tabular-nums; }
 .level-timer.urgent { color: #ff7b68; }
+.checkpoint-status { color: #a7d6a0; white-space: nowrap; }
 .shadow-status { color: #c9b3ed; white-space: nowrap; }
 .shadow-status.urgent { color: #ff7995; text-shadow: 0 0 8px rgba(255, 75, 120, .72); }
 .thermal-status { color: #c4b393; white-space: nowrap; }
@@ -168,6 +169,7 @@ kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border:
   .hud-group strong { font-size: 7px; }
   .level-timer-label { margin-top: 2px; }
   .hud-group strong.level-timer { font-size: 9px; }
+  .checkpoint-status { font-size: 5px; letter-spacing: .08em; }
   .shadow-status { font-size: 5px; letter-spacing: .08em; }
   .thermal-status { font-size: 5px; letter-spacing: .08em; }
   .hud-sync { min-width: 43px; }

@@ -8,6 +8,7 @@
   const resultScreen = document.getElementById('result-screen');
   const nextChapterScreen = document.getElementById('next-chapter-screen');
   const levelThreeScreen = document.getElementById('level3-screen');
+  const levelFourScreen = document.getElementById('level4-screen');
   const hud = document.getElementById('hud');
   const chapterLabel = document.getElementById('chapter-label');
   const chapterNumber = document.getElementById('chapter-number');
@@ -17,6 +18,7 @@
   const collectibleLabel = document.getElementById('collectible-label');
   const scoreValue = document.getElementById('score-value');
   const healthIcons = document.getElementById('health-icons');
+  const checkpointStatus = document.getElementById('checkpoint-status');
   const shadowStatus = document.getElementById('shadow-status');
   const thermalStatus = document.getElementById('thermal-status');
   const levelTimerLabel = document.getElementById('level-timer-label');
@@ -43,6 +45,7 @@
   const GOOD_WINDOW_MS = 190;
   const LEVEL_TWO_RELAY_WINDOW_MS = 45000;
   const LEVEL_TWO_TIME_LIMIT_MS = 180000;
+  const LEVEL_THREE_TIME_LIMIT_MS = 240000;
   const THERMAL_CRACK_CYCLE_SECONDS = 7;
   const THERMAL_CRACK_WARNING_SECONDS = 2.2;
   const THERMAL_CRACK_ACTIVE_SECONDS = 2.5;
@@ -213,6 +216,7 @@
   let exitUnlocked = false;
   let relayDeadlineMs = 0;
   let levelDeadlineMs = 0;
+  let levelThreeCheckpoint = null;
 
   function getBeatState(nowMs = performance.now(), phaseOffsetMs = 0) {
     if (beatEpoch === 0) return { phaseMs: 0, deltaMs: 0, untilNextMs: BEAT_INTERVAL_MS, pulse: 0 };
@@ -263,13 +267,15 @@
   }
 
   function updateLevelTimer(nowMs) {
-    if (level !== 2 || mode !== 'playing') return;
+    if ((level !== 2 && level !== 3) || mode !== 'playing') return;
     const remainingMs = Math.max(0, levelDeadlineMs - nowMs);
     const remainingSeconds = Math.ceil(remainingMs / 1000);
     levelTimerValue.textContent = `${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, '0')}`;
     levelTimerValue.classList.toggle('urgent', remainingMs <= 30000);
     if (remainingMs === 0) {
-      finish(false, 'The passage timer expired before you reached the kiln exit. Try again.');
+      finish(false, level === 3
+        ? 'The Shadow Chamber timer expired. Resume from your latest checkpoint and try again.'
+        : 'The passage timer expired before you reached the kiln exit. Try again.');
     }
   }
 
@@ -1027,9 +1033,11 @@
         exitUnlocked = true;
         gamePhase = 'exit';
         relayDeadlineMs = 0;
+        saveLevelThreeCheckpoint('EXIT');
         updateHud();
         showToast('ALL THREE RELAYS SYNCHRONIZED · KILN EXIT OPEN');
       } else {
+        saveLevelThreeCheckpoint(`RELAY ${relay.label}`);
         showToast(`${grade} · RELAY ${relay.label} SYNCHRONIZED`);
       }
       return;
@@ -1074,6 +1082,7 @@
     if (chronographNodes.every(node => node.synchronized)) {
       gamePhase = 'relays';
       relayDeadlineMs = level >= 2 ? nowMs + LEVEL_TWO_RELAY_WINDOW_MS : 0;
+      saveLevelThreeCheckpoint('CHRONOGRAPH');
       updateHud();
       showToast(`CHRONOGRAPH LOCKED · TUNE ${relays.length} STAGGERED RELAYS`);
     } else {
@@ -1393,8 +1402,10 @@
       segment.classList.toggle('filled', index < relayCount);
     });
     relayMeter.setAttribute('aria-label', `${relayCount} of ${relays.length} relays synchronized`);
-    levelTimerLabel.hidden = level !== 2;
-    levelTimerValue.hidden = level !== 2;
+    levelTimerLabel.hidden = level !== 2 && level !== 3;
+    levelTimerValue.hidden = level !== 2 && level !== 3;
+    levelTimerLabel.textContent = level === 3 ? 'CHAMBER TIMER' : 'PASSAGE TIMER';
+    checkpointStatus.hidden = level !== 3;
     shadowStatus.hidden = level !== 3;
     thermalStatus.hidden = level !== 3;
   }
@@ -1407,19 +1418,121 @@
     document.getElementById('result-kicker').textContent = won && level >= 2 ? `LEVEL 0${level} VICTORY` : won ? `LEVEL ${level} COMPLETE` : 'THE EMBERS FADE';
     document.getElementById('result-title').innerHTML = won ? completionTitle : 'Ashes<br><em>and echoes.</em>';
     document.getElementById('result-copy').textContent = won
-      ? level === 3 ? 'The shadow has fallen silent. All three relays are aligned and the chamber is yours.' : level === 2 ? 'All three relays are aligned. You escaped the Burning Passage and opened the way to the next chapter.' : 'Both staggered relays are in phase. The south kiln gate stands open.'
+      ? level === 3 ? 'The three chronograph nodes and all relays are aligned. You survived the shadow and thermal cracks.' : level === 2 ? 'All three relays are aligned. You escaped the Burning Passage and opened the way to the next chapter.' : 'Both staggered relays are in phase. The south kiln gate stands open.'
       : reason || 'The furnace heat was too much. The chamber will wait for you.';
     document.getElementById('restart-button').hidden = levelComplete;
-    document.getElementById('restart-button').innerHTML = `<span aria-hidden="true">↻</span> ${won ? 'Replay Level ' + level : 'Try Again'}`;
+    const retryLabel = level === 3 && !won ? 'Resume from Checkpoint' : won ? 'Replay Level ' + level : 'Try Again';
+    document.getElementById('restart-button').innerHTML = `<span aria-hidden="true">↻</span> ${retryLabel}`;
     document.getElementById('continue-button').hidden = !(won && level === 1);
     document.getElementById('continue-level3-button').hidden = !(won && level === 2);
+    document.getElementById('continue-level4-button').hidden = !(won && level === 3);
     document.getElementById('title-button').hidden = levelComplete;
     document.getElementById('result-foot-label').textContent = won ? `LEVEL 0${level} COMPLETE` : 'THE CHAMBER WILL WAIT';
     resultScreen.hidden = false;
   }
 
+  function saveLevelThreeCheckpoint(label) {
+    if (level !== 3) return;
+    levelThreeCheckpoint = {
+      label,
+      x: player.x,
+      y: player.y,
+      facing: player.facing,
+      score: player.score,
+      phase: gamePhase,
+      exitUnlocked,
+      collectedSeals: seals.map(seal => seal.collected),
+      synchronizedNodes: chronographNodes.map(node => ({
+        synchronized: node.synchronized,
+        markedAngle: node.markedAngle
+      })),
+      synchronizedRelays: relays.map(relay => ({
+        synchronized: relay.synchronized,
+        activatedAt: relay.activatedAt
+      }))
+    };
+    checkpointStatus.textContent = `CHECKPOINT · ${label}`;
+  }
+
+  function enterGameplay() {
+    mode = 'playing';
+    startScreen.hidden = true;
+    instructionsScreen.hidden = true;
+    resultScreen.hidden = true;
+    nextChapterScreen.hidden = true;
+    levelThreeScreen.hidden = true;
+    levelFourScreen.hidden = true;
+    hud.hidden = false;
+    document.getElementById('continue-button').hidden = true;
+    document.getElementById('continue-level3-button').hidden = true;
+    document.getElementById('continue-level4-button').hidden = true;
+    document.getElementById('restart-button').hidden = false;
+    document.getElementById('title-button').hidden = false;
+  }
+
+  function resumeLevelThreeCheckpoint() {
+    const checkpoint = levelThreeCheckpoint;
+    if (!checkpoint) throw new Error('Level 3 checkpoint is unavailable.');
+
+    player.x = checkpoint.x;
+    player.y = checkpoint.y;
+    player.maxHealth = 5;
+    player.health = player.maxHealth;
+    player.score = checkpoint.score;
+    player.facing = checkpoint.facing;
+    player.invulnerable = 0;
+    player.walk = 0;
+    seals.forEach((seal, index) => { seal.collected = checkpoint.collectedSeals[index]; });
+    chronographNodes.forEach((node, index) => {
+      const savedNode = checkpoint.synchronizedNodes[index];
+      node.synchronized = savedNode.synchronized;
+      node.markedAngle = savedNode.markedAngle;
+      node.feedbackUntil = 0;
+    });
+    const nowMs = performance.now();
+    relays.forEach((relay, index) => {
+      const savedRelay = checkpoint.synchronizedRelays[index];
+      relay.synchronized = savedRelay.synchronized;
+      relay.activatedAt = savedRelay.activatedAt ? nowMs : 0;
+      relay.feedbackUntil = 0;
+    });
+    gamePhase = checkpoint.phase;
+    exitUnlocked = checkpoint.exitUnlocked;
+    beatEpoch = nowMs;
+    levelDeadlineMs = nowMs + LEVEL_THREE_TIME_LIMIT_MS;
+    relayDeadlineMs = gamePhase === 'relays' ? nowMs + LEVEL_TWO_RELAY_WINDOW_MS : 0;
+    damageTimer = 0;
+    thermalHazardTime = 0;
+    shadowTime = 0;
+    shadow.x = player.x;
+    shadow.y = player.y;
+    shadow.facing = player.facing;
+    shadowTrail.length = 0;
+    shadowTrail.push({ time: -SHADOW_TRAIL_DELAY_SECONDS, x: player.x, y: player.y });
+    shadowTrail.push({ time: 0, x: player.x, y: player.y });
+    keys.clear();
+    updateHud();
+    checkpointStatus.textContent = `CHECKPOINT · ${checkpoint.label}`;
+    enterGameplay();
+    showToast(`CHECKPOINT RESTORED · ${checkpoint.label}`);
+  }
+
+  function showLevelFourIntro() {
+    resultScreen.hidden = true;
+    nextChapterScreen.hidden = true;
+    levelThreeScreen.hidden = true;
+    levelFourScreen.hidden = false;
+    hud.hidden = true;
+    mode = 'chapter4';
+    chapterNumber.textContent = '04';
+    chapterName.textContent = 'THE NEXT TRIAL';
+    chapterLabel.innerHTML = '<span class="live-dot"></span> CHAPTER IV <b>/</b> THE NEXT TRIAL';
+    roomCaption.textContent = 'CHAPTER IV · THE NEXT TRIAL';
+  }
+
   function configureLevel(levelNumber) {
     level = levelNumber;
+    levelThreeCheckpoint = null;
     if (level === 2) {
       walls = levelTwoWalls;
       obstacles = levelTwoObstacles;
@@ -1479,26 +1592,19 @@
     if (level === 3) {
       shadowTrail.push({ time: -SHADOW_TRAIL_DELAY_SECONDS, x: player.x, y: player.y });
       shadowTrail.push({ time: 0, x: player.x, y: player.y });
+      saveLevelThreeCheckpoint('ENTRY');
     }
     keys.clear();
     updateHud();
   }
 
   function startGame() {
+    if (level === 3) levelThreeCheckpoint = null;
     resetGame();
     beatEpoch = performance.now();
-    levelDeadlineMs = level === 2 ? beatEpoch + LEVEL_TWO_TIME_LIMIT_MS : 0;
-    mode = 'playing';
-    startScreen.hidden = true;
-    instructionsScreen.hidden = true;
-    resultScreen.hidden = true;
-    nextChapterScreen.hidden = true;
-    levelThreeScreen.hidden = true;
-    hud.hidden = false;
-    document.getElementById('continue-button').hidden = true;
-    document.getElementById('continue-level3-button').hidden = true;
-    document.getElementById('restart-button').hidden = false;
-    document.getElementById('title-button').hidden = false;
+    levelDeadlineMs = level === 2 ? beatEpoch + LEVEL_TWO_TIME_LIMIT_MS
+      : level === 3 ? beatEpoch + LEVEL_THREE_TIME_LIMIT_MS : 0;
+    enterGameplay();
     showToast(level === 3
       ? 'SHADOW TUTORIAL · SAFE FOR 10 SECONDS · KEEP MOVING'
       : level === 2 ? 'FIND FIVE EMBERS · SYNC THREE CHRONOGRAPH HANDS' : 'FIND THE FIVE KILN SEALS');
@@ -1510,6 +1616,7 @@
     instructionsScreen.hidden = true;
     resultScreen.hidden = true;
     levelThreeScreen.hidden = true;
+    levelFourScreen.hidden = true;
     nextChapterScreen.hidden = false;
     hud.hidden = true;
     mode = 'chapter2';
@@ -1520,6 +1627,7 @@
     resetGame();
     nextChapterScreen.hidden = true;
     levelThreeScreen.hidden = true;
+    levelFourScreen.hidden = true;
     resultScreen.hidden = true;
     startScreen.hidden = false;
     hud.hidden = true;
@@ -1557,6 +1665,7 @@
         showToast(`${level >= 2 ? 'KILN EMBER' : 'KILN SEAL'} RECOVERED  ·  ${player.score / 100} / ${seals.length}`);
         if (seals.every(item => item.collected)) {
           gamePhase = 'chronograph';
+          saveLevelThreeCheckpoint('EMBER CIRCUIT');
           showToast(level >= 2 ? 'EMBER CIRCUIT COMPLETE · SYNC THREE STAGGERED HANDS' : 'SEALS COMPLETE · SYNC BOTH CHRONOGRAPH DIALS');
         }
       }
@@ -1584,7 +1693,12 @@
           ? 'THE SHADOW CAUGHT YOU · KEEP MOVING'
           : touchingMovingThermalCrack ? 'MOVING THERMAL CRACK BURNS · MOVE TO A SAFE TILE'
             : touchingThermalCrack ? 'THERMAL CRACK BURNS  ·  STEP AWAY' : 'THE HEAT BITES  ·  STEP AWAY');
-        if (player.health <= 0) finish(false, level === 3 ? 'The shadow caught you. Keep moving and use the warning to stay ahead.' : undefined);
+        if (player.health <= 0) {
+          const reason = level === 3
+            ? touchingShadow ? 'The shadow caught you. Keep moving and use the warning to stay ahead.' : 'The moving thermal cracks overwhelmed your health. Watch their warning cycle and move to a safe tile.'
+            : undefined;
+          finish(false, reason);
+        }
       }
     } else {
       damageTimer = 0;
@@ -1628,7 +1742,10 @@
     startScreen.hidden = false;
     mode = 'title';
   });
-  document.getElementById('restart-button').addEventListener('click', startGame);
+  document.getElementById('restart-button').addEventListener('click', () => {
+    if (level === 3 && mode === 'lost') resumeLevelThreeCheckpoint();
+    else startGame();
+  });
   document.getElementById('continue-button').addEventListener('click', () => {
     resultScreen.hidden = true;
     showLevelTwoIntro();
@@ -1637,7 +1754,9 @@
     resultScreen.hidden = true;
     levelThreeScreen.hidden = false;
   });
+  document.getElementById('continue-level4-button').addEventListener('click', showLevelFourIntro);
   document.getElementById('level3-title-button').addEventListener('click', returnToTitle);
+  document.getElementById('level4-title-button').addEventListener('click', returnToTitle);
   document.getElementById('start-level2-button').addEventListener('click', startGame);
   document.getElementById('start-level3-button').addEventListener('click', () => {
     configureLevel(3);
