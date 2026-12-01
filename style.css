@@ -89,6 +89,8 @@ kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border:
 .hud-label { color: #aaa08c; font-size: 8px; letter-spacing: .17em; }
 .hud-group strong { color: #f0e4cd; font-size: 10px; font-weight: 400; letter-spacing: .04em; }
 .hud-group strong i { color: #c47b4b; font-style: normal; }
+.level-timer { font-variant-numeric: tabular-nums; }
+.level-timer.urgent { color: #ff7b68; }
 .hud-sync { min-width: 62px; align-items: flex-start; }
 .sync-meter { width: 48px; display: flex; gap: 3px; }
 .sync-meter span { flex: 1; height: 3px; background: rgba(215, 205, 184, .28); }
@@ -156,6 +158,8 @@ kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border:
   .hud { gap: 8px; padding: 10px 12px 12px; }
   .hud-label { font-size: 6px; }
   .hud-group strong { font-size: 7px; }
+  .level-timer-label { margin-top: 2px; }
+  .hud-group strong.level-timer { font-size: 9px; }
   .hud-sync { min-width: 43px; }
   .sync-meter { width: 38px; }
   .health-icons { gap: 3px; font-size: 10px; }

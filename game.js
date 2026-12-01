@@ -7,6 +7,7 @@
   const instructionsScreen = document.getElementById('instructions-screen');
   const resultScreen = document.getElementById('result-screen');
   const nextChapterScreen = document.getElementById('next-chapter-screen');
+  const levelThreeScreen = document.getElementById('level3-screen');
   const hud = document.getElementById('hud');
   const chapterLabel = document.getElementById('chapter-label');
   const chapterNumber = document.getElementById('chapter-number');
@@ -16,6 +17,8 @@
   const collectibleLabel = document.getElementById('collectible-label');
   const scoreValue = document.getElementById('score-value');
   const healthIcons = document.getElementById('health-icons');
+  const levelTimerLabel = document.getElementById('level-timer-label');
+  const levelTimerValue = document.getElementById('level-timer');
   const toast = document.getElementById('toast');
   const syncValue = document.getElementById('sync-value');
   const syncTotal = document.getElementById('sync-total');
@@ -37,6 +40,7 @@
   const PERFECT_WINDOW_MS = 80;
   const GOOD_WINDOW_MS = 190;
   const LEVEL_TWO_RELAY_WINDOW_MS = 45000;
+  const LEVEL_TWO_TIME_LIMIT_MS = 180000;
   const THERMAL_CRACK_CYCLE_SECONDS = 7;
   const THERMAL_CRACK_WARNING_SECONDS = 2.2;
   const THERMAL_CRACK_ACTIVE_SECONDS = 2.5;
@@ -142,6 +146,7 @@
   let gamePhase = 'seals';
   let exitUnlocked = false;
   let relayDeadlineMs = 0;
+  let levelDeadlineMs = 0;
 
   function getBeatState(nowMs = performance.now(), phaseOffsetMs = 0) {
     if (beatEpoch === 0) return { phaseMs: 0, deltaMs: 0, untilNextMs: BEAT_INTERVAL_MS, pulse: 0 };
@@ -188,6 +193,17 @@
     relayWindow.classList.toggle('urgent', remainingMs <= 10000);
     if (remainingMs === 0) {
       finish(false, 'The relay window closed before the staggered sequence was complete. Try again.');
+    }
+  }
+
+  function updateLevelTimer(nowMs) {
+    if (level !== 2 || mode !== 'playing') return;
+    const remainingMs = Math.max(0, levelDeadlineMs - nowMs);
+    const remainingSeconds = Math.ceil(remainingMs / 1000);
+    levelTimerValue.textContent = `${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, '0')}`;
+    levelTimerValue.classList.toggle('urgent', remainingMs <= 30000);
+    if (remainingMs === 0) {
+      finish(false, 'The passage timer expired before you reached the kiln exit. Try again.');
     }
   }
 
@@ -737,7 +753,7 @@
         gamePhase = 'exit';
         relayDeadlineMs = 0;
         updateHud();
-        showToast('BOTH RELAYS SYNCHRONIZED · KILN EXIT OPEN');
+        showToast('ALL THREE RELAYS SYNCHRONIZED · KILN EXIT OPEN');
       } else {
         showToast(`${grade} · RELAY ${relay.label} SYNCHRONIZED`);
       }
@@ -1031,21 +1047,24 @@
       segment.classList.toggle('filled', index < relayCount);
     });
     relayMeter.setAttribute('aria-label', `${relayCount} of ${relays.length} relays synchronized`);
+    levelTimerLabel.hidden = level !== 2;
+    levelTimerValue.hidden = level !== 2;
   }
 
   function finish(won, reason = '') {
     mode = won ? 'won' : 'lost';
     hud.hidden = true;
     const levelComplete = won && level === 1;
-    const completionTitle = level === 2 ? 'The passage<br><em>burns on.</em>' : 'The kiln<br><em>remembers.</em>';
-    document.getElementById('result-kicker').textContent = won ? `LEVEL ${level} COMPLETE` : 'THE EMBERS FADE';
+    const completionTitle = level === 2 ? 'Passage<br><em>conquered.</em>' : 'The kiln<br><em>remembers.</em>';
+    document.getElementById('result-kicker').textContent = won && level === 2 ? 'LEVEL 02 VICTORY' : won ? `LEVEL ${level} COMPLETE` : 'THE EMBERS FADE';
     document.getElementById('result-title').innerHTML = won ? completionTitle : 'Ashes<br><em>and echoes.</em>';
     document.getElementById('result-copy').textContent = won
-      ? level === 2 ? 'All three relays are aligned. The upper kiln gate opens onto the next passage.' : 'Both staggered relays are in phase. The south kiln gate stands open.'
+      ? level === 2 ? 'All three relays are aligned. You escaped the Burning Passage and opened the way to the next chapter.' : 'Both staggered relays are in phase. The south kiln gate stands open.'
       : reason || 'The furnace heat was too much. The chamber will wait for you.';
     document.getElementById('restart-button').hidden = levelComplete;
     document.getElementById('restart-button').innerHTML = `<span aria-hidden="true">↻</span> ${won ? 'Replay Level ' + level : 'Try Again'}`;
     document.getElementById('continue-button').hidden = !(won && level === 1);
+    document.getElementById('continue-level3-button').hidden = !(won && level === 2);
     document.getElementById('title-button').hidden = levelComplete;
     document.getElementById('result-foot-label').textContent = won ? `LEVEL ${level} COMPLETE` : 'THE CHAMBER WILL WAIT';
     resultScreen.hidden = false;
@@ -1073,6 +1092,7 @@
     gamePhase = 'seals';
     exitUnlocked = false;
     relayDeadlineMs = 0;
+    levelDeadlineMs = 0;
     updateHud();
   }
 
@@ -1092,6 +1112,7 @@
     exitUnlocked = false;
     gamePhase = 'seals';
     relayDeadlineMs = 0;
+    levelDeadlineMs = 0;
     damageTimer = 0;
     thermalHazardTime = 0;
     keys.clear();
@@ -1101,13 +1122,16 @@
   function startGame() {
     resetGame();
     beatEpoch = performance.now();
+    levelDeadlineMs = level === 2 ? beatEpoch + LEVEL_TWO_TIME_LIMIT_MS : 0;
     mode = 'playing';
     startScreen.hidden = true;
     instructionsScreen.hidden = true;
     resultScreen.hidden = true;
     nextChapterScreen.hidden = true;
+    levelThreeScreen.hidden = true;
     hud.hidden = false;
     document.getElementById('continue-button').hidden = true;
+    document.getElementById('continue-level3-button').hidden = true;
     document.getElementById('restart-button').hidden = false;
     document.getElementById('title-button').hidden = false;
     showToast(level === 2 ? 'FIND FIVE EMBERS · SYNC THREE CHRONOGRAPH HANDS' : 'FIND THE FIVE KILN SEALS');
@@ -1127,6 +1151,7 @@
     configureLevel(1);
     resetGame();
     nextChapterScreen.hidden = true;
+    levelThreeScreen.hidden = true;
     resultScreen.hidden = true;
     startScreen.hidden = false;
     hud.hidden = true;
@@ -1199,6 +1224,7 @@
       if (toastTimer <= 0) toast.classList.remove('visible');
     }
     update(dt);
+    updateLevelTimer(nowMs);
     updateRelayCountdown(nowMs);
     updateBeatIndicator(nowMs);
     drawScene(nowMs);
@@ -1228,6 +1254,11 @@
     resultScreen.hidden = true;
     showLevelTwoIntro();
   });
+  document.getElementById('continue-level3-button').addEventListener('click', () => {
+    resultScreen.hidden = true;
+    levelThreeScreen.hidden = false;
+  });
+  document.getElementById('level3-title-button').addEventListener('click', returnToTitle);
   document.getElementById('start-level2-button').addEventListener('click', startGame);
   document.getElementById('return-to-title-button').addEventListener('click', () => {
     returnToTitle();
