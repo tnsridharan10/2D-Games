@@ -149,14 +149,14 @@
     { x: 600, y: 524, collected: false }
   ];
   const levelTwoNodes = [
-    { x: 394, y: 300, label: 'NORTH', accent: '#ffd36e', speed: 1.42, offset: 0, phaseOffsetMs: 0, markedAngle: null, synchronized: false, feedbackUntil: 0 },
-    { x: 480, y: 300, label: 'CORE', accent: '#ff9258', speed: -1.12, offset: 1.1, phaseOffsetMs: BEAT_INTERVAL_MS / 3, markedAngle: null, synchronized: false, feedbackUntil: 0 },
-    { x: 566, y: 300, label: 'SOUTH', accent: '#a7d6a0', speed: .94, offset: 2.2, phaseOffsetMs: BEAT_INTERVAL_MS * 2 / 3, markedAngle: null, synchronized: false, feedbackUntil: 0 }
+    { x: 394, y: 300, label: 'NORTH', accent: '#ffd36e', speed: 1.42, offset: 0, phaseOffsetMs: 0, markedAngle: null, synchronized: false, feedbackUntil: 0, syncGrade: null },
+    { x: 480, y: 300, label: 'CORE', accent: '#ff9258', speed: -1.12, offset: 1.1, phaseOffsetMs: BEAT_INTERVAL_MS / 3, markedAngle: null, synchronized: false, feedbackUntil: 0, syncGrade: null },
+    { x: 566, y: 300, label: 'SOUTH', accent: '#a7d6a0', speed: .94, offset: 2.2, phaseOffsetMs: BEAT_INTERVAL_MS * 2 / 3, markedAngle: null, synchronized: false, feedbackUntil: 0, syncGrade: null }
   ];
   const levelTwoRelays = [
-    { x: 240, y: 330, label: 'I', phaseOffsetMs: 0, accent: '#ffd36e', synchronized: false, feedbackUntil: 0, activatedAt: 0 },
-    { x: 480, y: 366, label: 'II', phaseOffsetMs: BEAT_INTERVAL_MS / 3, accent: '#ff9258', synchronized: false, feedbackUntil: 0, activatedAt: 0 },
-    { x: 720, y: 330, label: 'III', phaseOffsetMs: BEAT_INTERVAL_MS * 2 / 3, accent: '#a7d6a0', synchronized: false, feedbackUntil: 0, activatedAt: 0 }
+    { x: 240, y: 330, label: 'I', phaseOffsetMs: 0, accent: '#ffd36e', synchronized: false, feedbackUntil: 0, activatedAt: 0, syncGrade: null },
+    { x: 480, y: 366, label: 'II', phaseOffsetMs: BEAT_INTERVAL_MS / 3, accent: '#ff9258', synchronized: false, feedbackUntil: 0, activatedAt: 0, syncGrade: null },
+    { x: 720, y: 330, label: 'III', phaseOffsetMs: BEAT_INTERVAL_MS * 2 / 3, accent: '#a7d6a0', synchronized: false, feedbackUntil: 0, activatedAt: 0, syncGrade: null }
   ];
   const levelTwoExit = { x: 480, y: 56, collider: { x: 450, y: 28, w: 60, h: 62 } };
   const levelThreeWalls = levelTwoWalls;
@@ -633,7 +633,8 @@
     const target = nearbyRelay || nearbyNode;
     const targetBeat = target ? getBeatState(nowMs, target.phaseOffsetMs || 0) : masterBeat;
     const distance = Math.abs(targetBeat.deltaMs);
-    beatCountdown.textContent = (targetBeat.untilNextMs / 1000).toFixed(2);
+    const beatDisplayMs = distance <= getGoodWindowMs() ? distance : targetBeat.untilNextMs;
+    beatCountdown.textContent = (beatDisplayMs / 1000).toFixed(2);
     beatIndicator.classList.toggle('window-perfect', distance <= getPerfectWindowMs());
     beatIndicator.classList.toggle('window-good', distance > getPerfectWindowMs() && distance <= getGoodWindowMs());
     const timingLabel = distance <= getPerfectWindowMs()
@@ -1782,6 +1783,20 @@
       ctx.arc(node.x, node.y, 45 + nodeBeat.pulse * 4, 0, Math.PI * 2);
       ctx.fill();
 
+      const successFlash = level === 2 && active && node.feedbackUntil > nowMs
+        ? (node.feedbackUntil - nowMs) / 1200
+        : 0;
+      if (successFlash > 0) {
+        ctx.save();
+        ctx.globalAlpha = successFlash * .8;
+        ctx.strokeStyle = node.accent;
+        ctx.lineWidth = 1 + successFlash * 2;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, 28 + (1 - successFlash) * 18, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       ctx.fillStyle = '#25241f';
       ctx.strokeStyle = '#a48a65';
       ctx.lineWidth = 2;
@@ -1821,7 +1836,10 @@
       ctx.fillStyle = '#ded0b5';
       ctx.fillText(`${index + 1} · ${node.label}`, node.x, node.y + 37);
       ctx.fillStyle = nodeColor;
-      ctx.fillText(missed ? 'MISSED' : active ? 'SYNCED' : 'WAITING', node.x, node.y + 47);
+      const status = missed ? 'MISSED'
+        : successFlash > 0 ? `${node.syncGrade} · SYNCED`
+          : active ? 'SYNCED' : 'WAITING';
+      ctx.fillText(status, node.x, node.y + 47);
     });
   }
 
@@ -1833,6 +1851,9 @@
       const beat = getBeatState(nowMs, relay.phaseOffsetMs);
       const color = missed ? '#ef6659' : relay.accent;
       const flash = relay.activatedAt ? Math.max(0, 1 - (nowMs - relay.activatedAt) / 650) : 0;
+      const successFlash = level === 2 && active && relay.feedbackUntil > nowMs
+        ? (relay.feedbackUntil - nowMs) / 1200
+        : 0;
       const pulse = active ? .8 : beat.pulse * .4 + (upcoming ? .25 : 0);
 
       ctx.save();
@@ -1860,6 +1881,16 @@
       ctx.beginPath();
       ctx.arc(relay.x, relay.y, 48 + flash * 18, 0, Math.PI * 2);
       ctx.fill();
+
+      if (successFlash > 0) {
+        ctx.strokeStyle = relay.accent;
+        ctx.globalAlpha = successFlash * .8;
+        ctx.lineWidth = 1 + successFlash * 2;
+        ctx.beginPath();
+        ctx.arc(relay.x, relay.y, 31 + (1 - successFlash) * 18, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
 
       ctx.fillStyle = '#36332c';
       ctx.strokeStyle = '#9b8666';
@@ -1890,7 +1921,12 @@
       ctx.fillStyle = '#ead9bc';
       ctx.fillText(`RELAY ${relay.label}`, relay.x, relay.y + 42);
       ctx.fillStyle = color;
-      ctx.fillText(missed ? 'MISSED' : active ? 'LOCKED' : upcoming ? 'UP NEXT' : `+${(relay.phaseOffsetMs / 1000).toFixed(1)}s`, relay.x, relay.y + 53);
+      const status = missed ? 'MISSED'
+        : successFlash > 0 ? `${relay.syncGrade} · LOCKED`
+          : active ? 'LOCKED'
+            : upcoming ? 'UP NEXT'
+              : `+${(relay.phaseOffsetMs / 1000).toFixed(level === 2 ? 2 : 1)}s`;
+      ctx.fillText(status, relay.x, relay.y + 53);
       ctx.restore();
     });
   }
@@ -2026,12 +2062,12 @@
       }, null);
       const relay = level >= 2 ? relays.find(item => !item.synchronized) : nearestRelay?.relay;
       if (!relay) return;
-      if (level >= 2 && nearestRelay && nearestRelay.distance <= 42 && nearestRelay.relay !== relay) {
-        showToast(`RELAY ${nearestRelay.relay.label} IS AHEAD · TUNE RELAY ${relay.label} FIRST`);
-        return;
-      }
       const distance = Math.hypot(player.x - relay.x, player.y - relay.y);
       if (distance > 42) {
+        if (level >= 2 && nearestRelay && nearestRelay.distance <= 42 && nearestRelay.relay !== relay) {
+          showToast(`RELAY ${nearestRelay.relay.label} IS AHEAD · TUNE RELAY ${relay.label} FIRST`);
+          return;
+        }
         showToast(`MOVE CLOSER TO RELAY ${relay.label}`);
         return;
       }
@@ -2047,7 +2083,8 @@
       recordSyncGrade(grade);
       relay.synchronized = true;
       relay.activatedAt = nowMs;
-      relay.feedbackUntil = nowMs + 1000;
+      relay.feedbackUntil = nowMs + 1200;
+      relay.syncGrade = grade;
       playTimingTone(grade);
       const bossPulse = damageShadowMasterWithSync();
       const bossFeedback = getShadowMasterSyncFeedback(bossPulse);
@@ -2075,6 +2112,8 @@
       } else if (allRelaysSynchronized) {
         relay.synchronized = false;
         relay.activatedAt = 0;
+        relay.feedbackUntil = 0;
+        relay.syncGrade = null;
         updateHud();
         saveCheckpoint(`RELAY ${relay.label}`);
         showToast(`THE MASTER STILL STANDS · RE-SYNC RELAY ${relay.label} TO OPEN THE EXIT`);
@@ -2122,7 +2161,8 @@
     recordSyncGrade(grade);
     nearestNode.markedAngle = elapsed * nearestNode.speed + nearestNode.offset;
     nearestNode.synchronized = true;
-    nearestNode.feedbackUntil = nowMs + 1000;
+    nearestNode.feedbackUntil = nowMs + 1200;
+    nearestNode.syncGrade = grade;
     playTimingTone(grade);
     const bossPulse = damageShadowMasterWithSync();
     const bossFeedback = getShadowMasterSyncFeedback(bossPulse);
@@ -2884,11 +2924,13 @@
       collectedSeals: seals.map(seal => seal.collected),
       synchronizedNodes: chronographNodes.map(node => ({
         synchronized: node.synchronized,
-        markedAngle: node.markedAngle
+        markedAngle: node.markedAngle,
+        syncGrade: node.syncGrade
       })),
       synchronizedRelays: relays.map(relay => ({
         synchronized: relay.synchronized,
-        activatedAt: relay.activatedAt
+        activatedAt: relay.activatedAt,
+        syncGrade: relay.syncGrade
       })),
       shadowMasterHealth: level === 5 ? shadowMaster.health : null
     };
@@ -2939,6 +2981,7 @@
       node.synchronized = savedNode.synchronized;
       node.markedAngle = savedNode.markedAngle;
       node.feedbackUntil = 0;
+      node.syncGrade = savedNode.syncGrade || null;
     });
     const nowMs = performance.now();
     relays.forEach((relay, index) => {
@@ -2946,6 +2989,7 @@
       relay.synchronized = savedRelay.synchronized;
       relay.activatedAt = savedRelay.activatedAt ? nowMs : 0;
       relay.feedbackUntil = 0;
+      relay.syncGrade = savedRelay.syncGrade || null;
     });
     gamePhase = checkpoint.phase;
     exitUnlocked = checkpoint.exitUnlocked;
@@ -3066,11 +3110,13 @@
       node.markedAngle = null;
       node.synchronized = false;
       node.feedbackUntil = 0;
+      node.syncGrade = null;
     });
     relays.forEach(relay => {
       relay.synchronized = false;
       relay.feedbackUntil = 0;
       relay.activatedAt = 0;
+      relay.syncGrade = null;
     });
     exitUnlocked = false;
     gamePhase = 'seals';
