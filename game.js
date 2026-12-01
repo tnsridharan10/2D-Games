@@ -434,6 +434,10 @@
   document.getElementById('title-button').addEventListener('click', () => {
     resultScreen.hidden = true;
     startScreen.hidden = false;
+    hud.hidden = true;
+    toast.classList.remove('visible');
+    toastTimer = 0;
+    keys.clear();
     mode = 'title';
   });
 

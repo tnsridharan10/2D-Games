@@ -99,7 +99,7 @@ kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border:
 .frame-caption { position: absolute; right: 12px; bottom: 10px; left: 12px; display: flex; justify-content: space-between; color: rgba(236, 221, 193, .58); font-size: 7px; letter-spacing: .14em; pointer-events: none; }
 .site-footer { padding-top: 13px; font-size: 8px; }
 
-@keyframes arrive { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes arrive { from { opacity: 0; } to { opacity: 1; } }
 
 @media (max-width: 640px) {
   body { padding: 12px; align-items: start; padding-top: max(12px, 5vh); }
@@ -107,16 +107,16 @@ kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border:
   .wordmark { font-size: 9px; gap: 7px; }
   .mark { width: 21px; }
   .chapter-label { font-size: 7px; }
-  .screen-panel { width: 64%; padding: 16px 18px; }
-  h1 { margin: 14px 0 9px; font-size: clamp(25px, 7vw, 38px); }
-  h2 { margin: 13px 0 8px; font-size: clamp(24px, 6vw, 34px); }
-  .panel-rule { padding-bottom: 7px; font-size: 6px; }
-  .panel-copy { font-size: 8px; line-height: 1.55; }
-  .panel-actions { gap: 6px; margin-top: 14px; }
+  .screen-panel { width: 64%; padding: 12px 14px; }
+  h1 { margin: 10px 0 7px; font-size: clamp(24px, 7vw, 36px); }
+  h2 { margin: 9px 0 6px; font-size: clamp(23px, 6vw, 32px); }
+  .panel-rule { padding-bottom: 6px; font-size: 6px; }
+  .panel-copy { font-size: 7px; line-height: 1.45; }
+  .panel-actions { gap: 6px; margin-top: 10px; }
   .button { min-height: 31px; padding: 0 9px; font-size: 8px; }
-  .panel-foot { margin-top: 14px; padding-top: 7px; font-size: 5px; }
+  .panel-foot { margin-top: 9px; padding-top: 6px; font-size: 5px; }
   .compact-panel { width: 69%; }
-  .key-guide { gap: 7px; margin-top: 9px; }
+  .key-guide { gap: 7px; margin-top: 6px; }
   kbd { min-width: 17px; height: 17px; font-size: 8px; }
   .key-caption, .or-label { font-size: 6px; }
   .hud { gap: 8px; padding: 10px 12px 12px; }
