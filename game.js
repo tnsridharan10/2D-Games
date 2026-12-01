@@ -613,7 +613,8 @@
   function updateEscapeCountdown(nowMs) {
     if (level < 4 || mode !== 'playing' || gamePhase !== 'escape') return;
     const remainingMs = Math.max(0, escapeDeadlineMs - nowMs);
-    escapeStatus.textContent = `ESCAPE WINDOW · ${(remainingMs / 1000).toFixed(1)}s`;
+    const countdownLabel = level === 5 ? 'FINAL COUNTDOWN' : 'ESCAPE WINDOW';
+    escapeStatus.textContent = `${countdownLabel} · ${(remainingMs / 1000).toFixed(1)}s`;
     escapeStatus.classList.toggle('urgent', remainingMs <= 10000);
     if (remainingMs === 0) {
       finish(false, `The ${level === 5 ? 'final kiln' : 'fortress'} escape window closed. Resume from the EXIT checkpoint and try again.`);
@@ -2001,7 +2002,10 @@
       const bossPulse = damageShadowMasterWithSync();
       const bossFeedback = getShadowMasterSyncFeedback(bossPulse);
       updateHud();
-      if (relays.every(item => item.synchronized)) {
+      const allRelaysSynchronized = relays.every(item => item.synchronized);
+      const finalKilnObjectivesComplete = level !== 5
+        || (chronographNodes.every(node => node.synchronized) && shadowMaster.health === 0);
+      if (allRelaysSynchronized && finalKilnObjectivesComplete) {
         exitUnlocked = true;
         relayDeadlineMs = 0;
         if (level >= 4) {
@@ -2012,9 +2016,17 @@
         }
         saveCheckpoint('EXIT');
         updateHud();
-        showToast(`${level >= 4
-          ? `ALL ${relays.length} RELAYS SYNCHRONIZED · EXIT OPEN · ESCAPE NOW`
-          : `ALL ${relays.length} RELAYS SYNCHRONIZED · KILN EXIT OPEN`}${bossFeedback}`);
+        showToast(level === 5
+          ? 'ALL FIVE RELAYS SYNCHRONIZED · MASTER BANISHED · FINAL COUNTDOWN · EXIT OPEN'
+          : level === 4
+            ? `ALL ${relays.length} RELAYS SYNCHRONIZED · EXIT OPEN · ESCAPE NOW`
+            : `ALL ${relays.length} RELAYS SYNCHRONIZED · KILN EXIT OPEN`);
+      } else if (allRelaysSynchronized) {
+        relay.synchronized = false;
+        relay.activatedAt = 0;
+        updateHud();
+        saveCheckpoint(`RELAY ${relay.label}`);
+        showToast(`THE MASTER STILL STANDS · RE-SYNC RELAY ${relay.label} TO OPEN THE EXIT`);
       } else {
         saveCheckpoint(`RELAY ${relay.label}`);
         showToast(`${grade} · RELAY ${relay.label} SYNCHRONIZED${bossFeedback}`);
@@ -2748,7 +2760,7 @@
     document.getElementById('result-kicker').textContent = won && level >= 2 ? `LEVEL 0${level} VICTORY` : won ? `LEVEL ${level} COMPLETE` : 'THE EMBERS FADE';
     document.getElementById('result-title').innerHTML = won ? completionTitle : 'Ashes<br><em>and echoes.</em>';
     document.getElementById('result-copy').textContent = won
-      ? level === 5 ? 'All five lap hands and staggered relays are aligned. You survived the final kiln and reached the north gate.'
+      ? level === 5 ? 'All five lap hands and relays were synchronized, the Shadow Master was banished, and you reached the north gate before the final countdown ended.'
         : level === 4 ? 'All four lap hands and staggered relays are aligned. You reached the north gate before the escape window closed.'
         : level === 3 ? 'The three chronograph nodes and all relays are aligned. You survived the shadow and thermal cracks.'
           : level === 2 ? 'All three relays are aligned. You escaped the Burning Passage and opened the way to the next chapter.'
