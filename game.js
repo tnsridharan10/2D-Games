@@ -456,7 +456,7 @@
   let relays = levelOneRelays;
   let kilnExit = levelOneExit;
 
-  const player = { x: 480, y: 336, w: 25, h: 29, speed: 195, health: 3, maxHealth: 3, score: 0, invulnerable: 0, facing: 1, walk: 0, walking: false };
+  const player = { x: 480, y: 336, w: 25, h: 29, speed: 200, health: 3, maxHealth: 3, score: 0, invulnerable: 0, facing: 1, walk: 0, walking: false };
   const shadow = { x: 480, y: 78, facing: 1 };
   const secondaryShadow = { x: 480, y: 78, facing: 1 };
   const shadowMaster = {
